@@ -6,6 +6,8 @@ A native Mac menu bar monitor for CPU, memory, network traffic, and hardware sen
 
 **Version 1.0.1** · macOS 12 and later · Apple silicon and Intel
 
+[CPU and memory benchmark against Stats](docs/benchmark.md)
+
 ## Widgets
 
 Sample readings from the four widgets:
