@@ -2,7 +2,7 @@ import MonitoringCore
 import SwiftUI
 
 extension Metric {
-    var settingsIdentity: (symbol: String, color: Color) {
+    public var settingsIdentity: (symbol: String, color: Color) {
         switch self {
         case .cpu: ("cpu", .indigo)
         case .gpu: ("square.stack.3d.up", .purple)

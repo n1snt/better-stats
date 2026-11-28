@@ -57,13 +57,16 @@ struct PopupHistory {
         next = (next + 1) % capacity
     }
 
-    func chart(unit: String, second: Bool = false, convert: (Double) -> Double = { $0 }) -> PopupChart {
+    func recentSamples(limit: Int, second: Bool = false, convert: (Double) -> Double = { $0 }) -> [Double?] {
         let offset = points.count == capacity ? next : 0
-        let samples = points.indices.map { index in
+        return points.indices.suffix(limit).map { index in
             let point = points[(index + offset) % capacity]
             return (second ? point.second : point.first).map(convert)
         }
-        return PopupChart(samples: samples, capacity: capacity, unit: unit, secondary: second)
+    }
+
+    func chart(unit: String, second: Bool = false, convert: (Double) -> Double = { $0 }) -> PopupChart {
+        PopupChart(samples: recentSamples(limit: capacity, second: second, convert: convert), capacity: capacity, unit: unit, secondary: second)
     }
 
     static func capacity(for metric: Metric, defaults: UserDefaults = .standard) -> Int {

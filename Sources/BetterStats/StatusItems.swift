@@ -1,12 +1,14 @@
 import AppKit
 import MonitoringCore
+import SettingsUI
 import StatsUI
 
 @MainActor
 final class StatusItems: NSObject {
     private let open: (Metric, NSStatusBarButton) -> Void
-    private let settings: (Metric?) -> Void
+    private let settings: (SettingsPage) -> Void
     private let defaults: UserDefaults
+    private let overview: (Metric, MetricReading?, MetricWidget?) -> CombinedSummaryReading
     private struct Slot: Hashable {
         let metric: Metric
         // AppKit inserts new status items on the left. Number from the right so adding a style keeps their order.
@@ -18,8 +20,13 @@ final class StatusItems: NSObject {
     private(set) var combinedItem: CombinedStatusItem?
     private(set) var settingsItem: NSStatusItem?
 
-    init(defaults: UserDefaults = .standard, open: @escaping (Metric, NSStatusBarButton) -> Void, settings: @escaping (Metric?) -> Void) {
+    init(defaults: UserDefaults = .standard,
+         overview: @escaping (Metric, MetricReading?, MetricWidget?) -> CombinedSummaryReading = { _, reading, widget in
+             CombinedSummaryReading(reading, widget: widget, history: nil)
+         },
+         open: @escaping (Metric, NSStatusBarButton) -> Void, settings: @escaping (SettingsPage) -> Void) {
         self.defaults = defaults
+        self.overview = overview
         self.open = open
         self.settings = settings
     }
@@ -70,8 +77,8 @@ final class StatusItems: NSObject {
         }
         if grouped {
             if combinedItem == nil {
-                combinedItem = CombinedStatusItem(defaults: defaults, open: open) { [weak self] metric in
-                    combinedSummaryValue(self?.lastReading[metric], widgets: self?.widgets[metric] ?? [])
+                combinedItem = CombinedStatusItem(defaults: defaults, open: open, settings: { [settings] in settings(.general) }) { [weak self, overview] metric in
+                    overview(metric, self?.lastReading[metric], self?.widgets[metric]?.first)
                 }
             }
             combinedItem?.configure(displayed.map { ($0.slot.metric, $0.widget, $0.label) }, enabled: visible)
@@ -157,5 +164,5 @@ final class StatusItems: NSObject {
         open(slot.metric, sender)
     }
 
-    @objc private func openSettings() { settings(nil) }
+    @objc private func openSettings() { settings(.dashboard) }
 }

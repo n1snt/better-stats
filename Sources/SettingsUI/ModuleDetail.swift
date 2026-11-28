@@ -23,7 +23,7 @@ struct ModuleDetail: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.top, 8)
+        .padding(.top, 18)
         .onChange(of: module) { _ in tab = selection }
     }
 

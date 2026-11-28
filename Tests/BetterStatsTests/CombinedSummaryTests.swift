@@ -50,7 +50,12 @@ import Testing
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set("optionShift", forKey: CombinedPreferences.Key.modifier)
     var opened: [Metric] = []
-    let items = StatusItems(defaults: defaults, open: { metric, _ in opened.append(metric) }, settings: { _ in })
+    var historyRequests: [Metric] = []
+    var settingsOpened = false
+    let items = StatusItems(defaults: defaults, overview: { metric, reading, widget in
+        historyRequests.append(metric)
+        return CombinedSummaryReading(reading, widget: widget, history: nil)
+    }, open: { metric, _ in opened.append(metric) }, settings: { settingsOpened = $0 == .general })
     items.configure(enabled: [.gpu, .cpu], paused: false, styles: [.gpu: .icon], colors: [:], combined: true)
     let group = try #require(items.combinedItem)
     // Test processes do not own a menu-bar slot. Host its real button in an on-screen window for NSPopover.
@@ -71,13 +76,22 @@ import Testing
     group.activate(atX: 0, modifiers: .option)
     group.activate(atX: 0, modifiers: [.option, .shift, .command])
     #expect(opened == [.gpu, .gpu] && group.summary == nil)
+    #expect(historyRequests.isEmpty)
     group.activate(atX: 0, modifiers: [.option, .shift])
     let summary = try #require(group.summary)
-    #expect(summary.model.rows.map(\.value) == ["31%", "Unavailable"])
+    #expect(summary.rows.map(\.reading.value) == ["31%", "Unavailable"])
+    #expect(historyRequests == [.gpu, .cpu])
+    let cpu = try #require(summary.rows.last)
     items.update(.module(.init(metric: .gpu, text: "47%")))
-    #expect(summary.model.rows.first?.value == "47%")
+    #expect(summary.rows.first?.reading.value == "47%")
+    #expect(summary.rows.last === cpu && historyRequests == [.gpu, .cpu, .gpu])
     items.update(.unavailable(.gpu, "Fixture failure"))
-    #expect(summary.model.rows.first?.value == "Unavailable")
+    #expect(summary.rows.first?.reading.value == "Unavailable")
+    let originalGPU = try #require(summary.rows.first)
+    defaults.set(["CPU", "GPU"], forKey: CombinedPreferences.Key.order)
+    NotificationCenter.default.post(name: CombinedPreferences.changed, object: nil)
+    #expect(summary.rows.first === cpu && summary.rows.last === originalGPU)
+    defaults.removeObject(forKey: CombinedPreferences.Key.order)
     defaults.set(true, forKey: CombinedPreferences.Key.summary)
     NotificationCenter.default.post(name: CombinedPreferences.changed, object: nil)
     group.activate(atX: 0, modifiers: [.option, .shift])
@@ -100,6 +114,44 @@ import Testing
     #expect(group.summary == nil)
     group.activate(atX: group.item.length)
     #expect(group.summary?.isShown == true)
+    // Press the gear in the hosted popover, not a settings action called directly by the test.
+    let root = try #require(group.summary?.contentViewController?.view)
+    let gear = try #require(root.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == "Open General Settings" })
+    gear.performClick(nil)
+    #expect(settingsOpened && group.summary == nil)
+    group.activate(atX: 0)
+    let cpuRow = try #require(group.summary?.rows.first { $0.metric == .cpu })
+    cpuRow.performClick(nil)
+    #expect(group.summary == nil && opened.last == .cpu)
+    group.activate(atX: 0)
     items.configure(enabled: [.gpu], paused: true, styles: [:], colors: [:], combined: true)
     #expect(group.summary == nil && items.combinedItem == nil)
+}
+
+// Stats' Disk portal pairs capacity with free space and read/write throughput.
+// 35 observations in a 33-point ring exercise wraparound, a failed read, and a real zero.
+@Test @MainActor func combinedDiskOverviewUsesBoundedSharedActivity() {
+    var history = PopupHistory(capacity: 33)
+    for i in 0..<34 { history.append(Double(i), Double(2 * i)) }
+    history.append(nil, 0)
+    let sample = ModuleSample(metric: .disk, sourceName: "Data", lines: ["12 GB", "36 GB"], fraction: 0.75,
+                              readRate: nil, writeRate: 0)
+    let reading = CombinedSummaryReading(.module(sample), widget: MetricWidget(.disk, style: .icon), history: history)
+    #expect(reading.value == "75%" && reading.details.contains("12 GB free"))
+    #expect(reading.trend == (3..<34).map { Double($0) } + [nil])
+    #expect(reading.outbound.count == 32 && reading.outbound.last == 0)
+    let missing = CombinedSummaryReading(.unavailable(.disk, "Offline"), widget: nil, history: history)
+    #expect(missing.value == "Unavailable" && missing.trend.isEmpty && missing.fraction == nil)
+}
+
+@Test @MainActor func allModulesFitShortDisplaysByScrollingBelowTheHeader() throws {
+    _ = NSApplication.shared
+    let popup = CombinedSummaryPopover(order: Metric.allCases,
+        reading: { _ in CombinedSummaryReading(nil, widget: nil, history: nil) },
+        heightLimit: 300, settings: {}, open: { _ in })
+    let scroll = try #require(popup.contentViewController?.view.subviews.compactMap { $0 as? NSScrollView }.first)
+    let last = try #require(popup.rows.last)
+    #expect(popup.contentSize.height == 300 && last.metric == .clock)
+    last.scrollToVisible(last.bounds)
+    #expect(scroll.documentVisibleRect.contains(last.frame))
 }

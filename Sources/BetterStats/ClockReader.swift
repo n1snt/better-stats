@@ -7,6 +7,7 @@ final class ClockReader {
     private let defaults: UserDefaults
     private let changes: ClockPreferenceChanges
     private var clocks: [SavedClock] = []
+    private var enabledNames: [String] = []
     private var popup: [SavedClock] = []
     private var formatters: [UUID: DateFormatter] = [:]
     private var useNTP = false, showCalendar = true, showWeeks = false
@@ -30,6 +31,7 @@ final class ClockReader {
     private func reload() {
         let data = defaults.object(forKey: ClockPreferences.listKey)
         clocks = data == nil ? [.local] : ((data as? Data).flatMap(ClockPreferences.decode) ?? [])
+        enabledNames = clocks.filter(\.enabled).map(\.name)
         let hidden = Metric.clock.hiddenPopupSections(in: defaults)
         popup = hidden.contains("Clocks") ? [] : clocks.sorted { $0.popupIndex < $1.popupIndex }.filter(\.popupState)
         formatters.removeAll(keepingCapacity: true)
@@ -71,7 +73,7 @@ final class ClockReader {
                 sections.append(PopupSection(title: "Network time", rows: [PopupRow("Waiting for pool.ntp.org", nil)]))
             }
         }
-        return ModuleSample(metric: .clock, text: lines.first, lines: lines, sections: sections)
+        return ModuleSample(metric: .clock, text: lines.first, lines: lines, clockNames: enabledNames, sections: sections)
     }
 }
 

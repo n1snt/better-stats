@@ -30,7 +30,8 @@ final class CombinedStatusItem: NSObject, NSPopoverDelegate {
 
     let item = NSStatusBar.system.statusItem(withLength: 0)
     private let open: (Metric, NSStatusBarButton) -> Void
-    private let summaryValue: (Metric) -> String
+    private let summaryValue: (Metric) -> CombinedSummaryReading
+    private let settings: () -> Void
     private let defaults: UserDefaults
     private var preferences: CombinedPreferences
     private var enabled: [Metric] = []
@@ -39,10 +40,11 @@ final class CombinedStatusItem: NSObject, NSPopoverDelegate {
     private(set) var summary: CombinedSummaryPopover?
 
     init(defaults: UserDefaults = .standard, open: @escaping (Metric, NSStatusBarButton) -> Void,
-         summaryValue: @escaping (Metric) -> String) {
+         settings: @escaping () -> Void, summaryValue: @escaping (Metric) -> CombinedSummaryReading) {
         self.defaults = defaults
         preferences = CombinedPreferences(defaults)
         self.open = open
+        self.settings = settings
         self.summaryValue = summaryValue
         super.init()
         item.autosaveName = "CombinedModules"
@@ -85,8 +87,7 @@ final class CombinedStatusItem: NSObject, NSPopoverDelegate {
         layout()
         if !summaryEnabled { closeSummary() }
         if let summary {
-            let rows = order.map { CombinedSummaryPopover.Row(id: $0, value: summaryValue($0)) }
-            if rows != summary.model.rows { summary.model.rows = rows }
+            summary.configure(order, reading: summaryValue)
         }
     }
 
@@ -174,9 +175,11 @@ final class CombinedStatusItem: NSObject, NSPopoverDelegate {
 
     @objc private func toggleSummary() {
         if summary != nil { closeSummary(); return }
-        guard let button = item.button, button.window?.screen != nil else { return }
-        let rows = preferences.ordered(enabled).map { CombinedSummaryPopover.Row(id: $0, value: summaryValue($0)) }
-        let popup = CombinedSummaryPopover(rows: rows) { [weak self] in self?.openDetail($0) }
+        guard let button = item.button, let screen = button.window?.screen else { return }
+        let popup = CombinedSummaryPopover(order: preferences.ordered(enabled), reading: summaryValue,
+                                           heightLimit: min(540, screen.visibleFrame.height - 20),
+                                           settings: { [weak self] in self?.closeSummary(); self?.settings() },
+                                           open: { [weak self] in self?.openDetail($0) })
         summary = popup
         popup.delegate = self
         popup.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

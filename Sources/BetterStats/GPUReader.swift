@@ -48,7 +48,7 @@ final class GPUReader {
             return ModuleSample(metric: .gpu, sections: details ? [.init(title: "Graphics processor", rows: [.init("Device unavailable", nil)])] : [])
         }
         let text = best.usage.map { "\(Int(($0 * 100).rounded()))%" }
-        var sample = ModuleSample(metric: .gpu, text: text, fraction: best.usage)
+        var sample = ModuleSample(metric: .gpu, text: text, sourceName: best.device.name, fraction: best.usage)
         #if arch(x86_64)
         if defaults.bool(forKey: GPUSetting.showType.rawValue), let text {
             let prefix = ["Integrated": "iGPU", "Discrete": "dGPU", "External": "eGPU"][best.device.kind] ?? "GPU"

@@ -52,7 +52,7 @@ extension AppDelegate {
         )
     }
 
-    func showSettings(_ metric: Metric?) {
+    func showSettings(_ page: SettingsPage) {
         if settings == nil {
             settings = SettingsWindow(model: settingsModel, onSelectModule: { [weak self] module in
                 if module == .sensors { self?.loadSensors() }
@@ -62,7 +62,7 @@ extension AppDelegate {
                 return popups.preview(latest[metric])
             }, onAction: { [weak self] in self?.handle($0) })
         }
-        settings?.open(module: metric)
+        settings?.open(page: page)
     }
 
     func didRestorePreferences() {

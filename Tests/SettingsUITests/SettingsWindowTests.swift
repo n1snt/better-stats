@@ -146,6 +146,8 @@ final class SettingsWindowTests: XCTestCase {
         controller.open()
         XCTAssertTrue(query(window) { _ in list.selectedRow == 0 ? true : nil } ?? false)
         XCTAssertEqual(selected, [.network])
+        controller.open(page: .general)
+        XCTAssertTrue(rendered(["Settings backup"], in: window))
     }
 
     func testNetworkSwitchRowsUseTheDetailWidth() throws {
