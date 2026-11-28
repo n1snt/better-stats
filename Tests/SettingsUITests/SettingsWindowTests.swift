@@ -157,17 +157,21 @@ final class SettingsWindowTests: XCTestCase {
         let originalFrame = window.frame
         defer { window.setFrame(originalFrame, display: false); window.orderOut(nil) }
         controller.open(module: .network)
+        func switchRightEdge(_ title: String) throws -> CGFloat {
+            let frame: NSRect? = query(window) { nodes in
+                nodes.first {
+                    $0.accessibilityRole?() == .checkBox &&
+                        [$0.accessibilityLabel?(), $0.accessibilityTitle?()].contains(title)
+                }?.accessibilityFrame?()
+            }
+            return try XCTUnwrap(frame, title).maxX
+        }
         for width in [760, 1_100] {
             window.setContentSize(.init(width: width, height: 1_000))
+            // The Bandwidth section spans the pane, including when a scrollbar reserves space.
+            let expected = try switchRightEdge("Adjust bandwidth on VPN connections")
             for title in ["Widget activation threshold", "Look up public IP with ip.mac-stats.com"] {
-                let frame: NSRect? = query(window) { nodes in
-                    nodes.first {
-                        $0.accessibilityRole?() == .checkBox &&
-                            [$0.accessibilityLabel?(), $0.accessibilityTitle?()].contains(title)
-                    }?.accessibilityFrame?()
-                }
-                let switchFrame = try XCTUnwrap(frame)
-                XCTAssertLessThan(window.frame.maxX - switchFrame.maxX, 40, title)
+                XCTAssertEqual(try switchRightEdge(title), expected, accuracy: 1, title)
             }
         }
     }
