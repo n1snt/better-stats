@@ -1,4 +1,4 @@
-name: Compiler module benchmark
+name: Universal build benchmark
 
 on:
   push:
@@ -11,45 +11,91 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
 jobs:
-  cold:
+  test:
     runs-on: xcode-27
-    outputs:
-      key: ${{ steps.toolchain.outputs.key }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - id: toolchain
-        run: |
-          xcodebuild -version
-          xcrun --sdk macosx --show-sdk-build-version
-          echo "key=explicit-sdk-modules-$(uname -m)-$(xcodebuild -version | tail -1 | awk '{print $3}')-$(xcrun --sdk macosx --show-sdk-build-version)-arm64-x86_64-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
-      - name: Build the universal app cold
-        run: |
-          make app APP_BUILD_FLAGS='--arch arm64 --arch x86_64'
-          lipo -verify_arch arm64 x86_64 ".build/Better Stats.app/Contents/MacOS/BetterStats"
-          du -sh .build/out/SDKExplicitPrecompiledModules
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .build/out/SDKExplicitPrecompiledModules
-          key: ${{ steps.toolchain.outputs.key }}
+      - run: make test
 
-  warm:
-    needs: cold
+  baseline-build:
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - run: |
-          xcodebuild -version
-          xcrun --sdk macosx --show-sdk-build-version
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .build/out/SDKExplicitPrecompiledModules
-          key: ${{ needs.cold.outputs.key }}
-          fail-on-cache-miss: true
-      - name: Build the universal app with SDK modules restored
+      - *checkout
+      - name: Build and sign the universal app
         run: |
           make app APP_BUILD_FLAGS='--arch arm64 --arch x86_64'
-          lipo -verify_arch arm64 x86_64 ".build/Better Stats.app/Contents/MacOS/BetterStats"
+          ditto -c -k --keepParent ".build/Better Stats.app" "$RUNNER_TEMP/app.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: baseline-app
+          path: ${{ runner.temp }}/app.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  baseline-package:
+    needs: baseline-build
+    runs-on: xcode-27
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: baseline-app
+          path: ${{ runner.temp }}/input
+      - name: Verify the baseline DMG
+        run: |
+          ditto -x -k "$RUNNER_TEMP/input/app.zip" "$RUNNER_TEMP/input"
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          scripts/release-package "$version" "$RUNNER_TEMP/input/Better Stats.app"
+      - &upload-dmg
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ github.job }}-dmg
+          path: .build/releases/Better-Stats-*-universal.dmg
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+
+  slice:
+    runs-on: xcode-27
+    strategy:
+      matrix:
+        arch: [arm64, x86_64]
+    steps:
+      - *checkout
+      - name: Compile one architecture
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          make app-executable APP_BUILD_FLAGS="--arch $ARCH"
+          test "$(lipo -archs .build/release/BetterStats)" = "$ARCH"
+          cp .build/release/BetterStats "$RUNNER_TEMP/BetterStats-$ARCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: slice-${{ matrix.arch }}
+          path: ${{ runner.temp }}/BetterStats-${{ matrix.arch }}
+          if-no-files-found: error
+          compression-level: 0
+
+  split-package:
+    needs: slice
+    runs-on: xcode-27
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: slice-*
+          path: ${{ runner.temp }}/input
+          merge-multiple: true
+      - name: Combine and sign the app, then verify the split-build DMG
+        run: |
+          input="$RUNNER_TEMP/input"
+          lipo -create "$input/BetterStats-arm64" "$input/BetterStats-x86_64" -output "$input/BetterStats"
+          lipo "$input/BetterStats" -verify_arch arm64 x86_64
+          chmod +x "$input/BetterStats"
+          make app APP_EXECUTABLE="$input/BetterStats"
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          scripts/release-package "$version" ".build/Better Stats.app"
+      - *upload-dmg
