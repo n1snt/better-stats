@@ -2,8 +2,8 @@
 
 Opening, reopening, updating or marking a pull request ready for review runs
 `make test` and `make app`. Both checks must pass. The workflow uses the
-[macos-26 arm64 runner](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)
-with Xcode 26.6.
+[xcode-27 runner](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
+with Xcode 27.2.
 
 To release, push **one new tag** at the reviewed commit, either `v1.0.1` or
 `1.0.1`. Use three decimal components with no leading zeros, prerelease suffix
@@ -18,6 +18,11 @@ target for both CPU architectures. A separate job with write access uploads
 it. Rerunning after an interrupted upload resumes the draft. Rerunning after
 publication leaves the existing asset alone. No personal token or signing
 secret is needed.
+
+If the tag already exists and the release workflow itself needed fixing, run
+`gh workflow run checks.yml --ref main -f tag=v1.0.1`. This uses the workflow
+from `main`, but checks out, tests and packages the tagged source. Publish release
+assets only through this workflow.
 
 Packaging needs Python 3.9 or later. The script installs its pinned Finder layout
 tools in a temporary environment. It renders the [installer artwork](../Resources/Installer/background.svg)

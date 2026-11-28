@@ -1,6 +1,12 @@
 name: Check and release
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build and publish
+        required: true
+        type: string
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   push:
@@ -13,20 +19,25 @@ permissions:
 
 jobs:
   check:
-    if: github.event_name == 'pull_request' || github.event.created
-    runs-on: macos-26
+    if: github.event_name != 'push' || github.event.created
+    runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
+      - name: Validate release tag
+        if: github.event_name != 'pull_request'
+        run: '[[ "$RELEASE_TAG" =~ ^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.sha }}
           persist-credentials: false
       - run: make test
       - if: github.event_name == 'pull_request'
         run: make app
-      - if: github.event_name == 'push'
-        run: scripts/release-package "$GITHUB_REF_NAME"
-      - if: github.event_name == 'push'
+      - if: github.event_name != 'pull_request'
+        run: scripts/release-package "$RELEASE_TAG"
+      - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-app
@@ -38,7 +49,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -50,9 +61,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          tag=$GITHUB_REF_NAME
+          tag=$RELEASE_TAG
           asset="Better-Stats-${tag#v}-universal.dmg"
           test -s "$asset"
           if release=$(gh release view "$tag" --json isDraft,assets 2>&1); then
