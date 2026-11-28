@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+
+app=".build/Better Stats.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+sdk=$(xcrun --sdk macosx --show-sdk-version)
+
+build_swift() {
+    echo "SWIFT START"
+    time swift build --arch arm64 --arch x86_64 -c release --product BetterStats \
+        -Xswiftc -warnings-as-errors \
+        -Xlinker -platform_version -Xlinker macos -Xlinker 12.0 -Xlinker "$sdk" "$@"
+    echo "SWIFT END"
+}
+
+build_icon() {
+    echo "ICON START"
+    time sh scripts/build-icon.sh "$app/Contents/Resources"
+    echo "ICON END"
+}
+
+echo "APP START"
+case "$VARIANT" in
+    serial)
+        build_swift
+        build_icon
+        ;;
+    parallel)
+        build_icon &
+        icon_pid=$!
+        build_swift &
+        swift_pid=$!
+        status=0
+        wait "$swift_pid" || status=$?
+        wait "$icon_pid" || status=$?
+        test "$status" = 0
+        ;;
+    native)
+        build_swift --build-system native
+        build_icon
+        ;;
+esac
+cp Resources/Info.plist "$app/Contents/"
+cp LICENSE Resources/Stats-LICENSE "$app/Contents/Resources/"
+cp .build/release/BetterStats "$app/Contents/MacOS/"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+echo "APP END"

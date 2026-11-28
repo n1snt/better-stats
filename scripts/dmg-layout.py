@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 app = Path(defines["app"])
 files = [str(app)]
@@ -6,6 +7,8 @@ symlinks = {"Applications": "/Applications"}
 icon = str(app / "Contents/Resources/BetterStats.icns")
 background = defines["background"]
 format = "UDZO"
+if os.environ.get("BENCHMARK_COMPRESSION") == "1":
+    compression_level = 1
 filesystem = "HFS+"
 
 # Finder stores the outer window bounds, including the title bar above the artwork.

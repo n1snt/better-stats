@@ -39,8 +39,10 @@ python3 -m venv "$stage/tools"
 # Finder uses one logical canvas; dmgbuild combines the two resolutions into a TIFF.
 sips -s format png Resources/Installer/background.svg --out "$stage/background@2x.png"
 sips -Z 620 "$stage/background@2x.png" --out "$stage/background.png"
-"$stage/tools/bin/dmgbuild" -s scripts/dmg-layout.py -D "app=$app" \
+echo "DMGBUILD START"
+time "$stage/tools/bin/dmgbuild" -s scripts/dmg-layout.py -D "app=$app" \
     -D "background=$stage/background.png" "Better Stats" "$stage/$dmg"
+echo "DMGBUILD END"
 hdiutil verify "$stage/$dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$stage/$dmg"
 attached=true
