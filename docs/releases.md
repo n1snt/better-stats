@@ -15,3 +15,7 @@ Pull requests run through `package`, never `publish`. A new tag (`v1.2.3` or `1.
 For transient failures, use `gh run rerun RUN_ID --failed` and `gh run watch RUN_ID --exit-status`. Artifacts are selected by ID from that workflow run. A new attempt that rebuilds an artifact gets a new ID; consumers use the ID from the successful producer. If an artifact has expired, rerun its producer and downstream jobs.
 
 If a workflow fix landed after the tag, dispatch `gh workflow run checks.yml --ref main -f tag=EXISTING_TAG`. Recovery uses the existing tag for the app, tests and installer artwork, and the workflow's packaging driver. A published asset is never overwritten; a digest or ownership mismatch stops the job.
+
+## Updating the app icon
+
+Replace the editable `Resources/BetterStats.icon` with the updated asset of the same name. With Xcode 27.2 selected, run `sh scripts/build-icon.sh`, then commit the source and both generated files in `Resources/CompiledIcon/`. App builds copy those files before signing, so GitHub Actions does not need to run `actool` for each release. `Assets.car` contains the layered icon; `BetterStats.icns` is used by older macOS versions and the installer.
