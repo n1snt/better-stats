@@ -58,7 +58,7 @@ extension AppDelegate {
             return
         case let .setProcessLimit(metric, count):
             preferences.setProcessLimit(count, for: metric)
-            if count == 0 { popups.setProcesses([], for: metric) }
+            popups.setProcessLimit(count, for: metric)
         case let .setCombinedRAMProcesses(combined): preferences.combinedRAMProcesses = combined
         case let .setProcessInterval(metric, interval): preferences.setProcessInterval(interval, for: metric)
         case let .selectInterface(interface):

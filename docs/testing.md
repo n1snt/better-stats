@@ -2,7 +2,7 @@
 
 With Xcode 26 or later, run `make test` to run the suite and `make app` to build the Release app. To test before every commit in a fresh clone, run `git config --local core.hooksPath .githooks`.
 
-The pre-commit hook ran `make test`: **60 XCTest cases and 16 Swift Testing cases** passed on an M1 Pro. `make app` built `.build/Better Stats.app` and verified its local signature. The release links against the installed macOS SDK and keeps macOS 12 as its minimum.
+`make test` passed **61 XCTest cases and 22 Swift Testing cases** on an M1 Pro. The [popup loading tests](../Tests/BetterStatsTests/ModulePopupLoadingTests.swift) cover first open, missing readings, disabled process lists, and reopening before data is ready. `make app` built `.build/Better Stats.app` and verified its local signature. The release links against the installed macOS SDK and keeps macOS 12 as its minimum.
 
 | Passing coverage | What it establishes |
 |---|---|

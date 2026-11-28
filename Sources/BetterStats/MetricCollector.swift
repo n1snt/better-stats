@@ -95,17 +95,19 @@ actor MetricCollector {
             }
         }
         #if arch(arm64)
-        let mhz: Double?
+        let reading: CPUDetails.Frequency
         do {
             let reader = try frequency ?? CPUFrequencyReader()
             frequency = reader
-            mhz = try reader.read().valueMHz
+            reading = .measured(try reader.read().valueMHz)
+        } catch CPUReadError.noInterval {
+            reading = .collecting
         } catch {
-            mhz = nil
+            reading = .measured(nil)
         }
-        return CPUDetails(temperatureCelsius: temperature, frequencyMHz: mhz, limits: nil)
+        return CPUDetails(temperatureCelsius: temperature, frequency: reading, limits: nil)
         #else
-        return CPUDetails(temperatureCelsius: temperature, frequencyMHz: nil, limits: CPUPowerLimits.read())
+        return CPUDetails(temperatureCelsius: temperature, frequency: .measured(nil), limits: CPUPowerLimits.read())
         #endif
     }
 

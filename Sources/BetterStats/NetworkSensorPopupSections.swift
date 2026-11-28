@@ -24,11 +24,12 @@ func networkSections(_ sample: NetworkSample?, history: PopupHistory, units: Pop
     ]
 }
 
-func sensorSections(_ sample: SensorsSample?, history: PopupHistory, units: PopupUnits) -> [PopupSection] {
+func sensorSections(_ sample: SensorsSample?, history: PopupHistory, units: PopupUnits, showGroups: Bool = true) -> [PopupSection] {
     let sensor = sample?.selected
     var sections = [PopupSection(title: sensor?.name ?? "Selected sensor", rows: [
         PopupRow("Reading", sensor.flatMap(units.sensor))
     ], chart: history.chart(unit: history.sensorUnit.map { " " + $0.rawValue } ?? ""))]
+    guard showGroups else { return sections }
     let groups: [(SensorUnit, String)] = [(.rpm, "Fans"), (.celsius, "Temperature"), (.volts, "Voltage"),
                                           (.amperes, "Current"), (.watts, "Power"), (.wattHours, "Energy")]
     let readings = Dictionary(grouping: sample?.readings ?? [], by: \.unit)

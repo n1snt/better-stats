@@ -108,8 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var temperature: SensorReading?
         for metric in due.sorted(by: { $0 == .sensors && $1 != .sensors }) {
             guard generation == version else { return }
+            let sensorPanel = metric == .sensors ? popups.visibleController(for: .sensors) : nil
             let reading = await collector.read(metric, selectedSensor: preferences.selectedSensor,
-                                               sensorDetails: metric == .sensors && popups.isVisible(.sensors),
+                                               sensorDetails: sensorPanel != nil,
                                                needsTemperature: popups.isVisible(.cpu) && due.contains(.cpu))
             guard generation == version else { return }
             if metric == .network, popups.isVisible(.network),
@@ -126,12 +127,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let details = await collector.cpuDetails(sharedTemperature: temperature)
                 if version == generation { popups.update(reading, details: details) }
             } else {
-                popups.update(reading)
+                popups.update(reading, sensorDetailsLoaded: sensorPanel != nil && sensorPanel === popups.visibleController(for: .sensors))
             }
         }
     }
 
     private func visibilityChanged(_ metric: Metric, shown: Bool) {
+        if shown, metric == .sensors || metric == .cpu { sampling.request(metric) }
         if metric == .cpu, !shown {
             let sensorsEnabled = preferences.isEnabled(.sensors)
             Task {
@@ -153,15 +155,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func sampleDetails(_ metrics: [Metric]) async {
         let version = generation
         for metric in metrics {
-            guard version == generation, popups.isVisible(metric) else { continue }
+            guard version == generation, let panel = popups.visibleController(for: metric) else { continue }
             let rows = await processLists.rows(for: metric, limit: preferences.processLimit(for: metric),
                                                combined: preferences.combinedRAMProcesses)
-            guard version == generation, popups.isVisible(metric) else { continue }
+            guard let rows, version == generation, panel === popups.visibleController(for: metric) else { continue }
             popups.setProcesses(rows, for: metric)
         }
     }
 
     private func showPopup(_ metric: Metric, at button: NSStatusBarButton) {
-        popups.toggle(metric, at: button, reading: latest[metric])
+        popups.toggle(metric, at: button, reading: latest[metric], processLimit: preferences.processLimit(for: metric))
     }
 }

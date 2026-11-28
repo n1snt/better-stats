@@ -93,12 +93,18 @@ public final class PopupController: NSObject, NSWindowDelegate {
         self.body = body
         layout(at: NSPoint(x: rect.midX, y: rect.minY - 3), in: screen.visibleFrame)
         body.scroll(.zero)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(updateLoadingMotion(_:)),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         panel.present(animated: !reduceMotion())
+        updateLoadingMotion()
         onVisibilityChanged(true)
     }
 
     public func close() {
         guard let panel else { return }
+        NSWorkspace.shared.notificationCenter.removeObserver(self,
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        body?.loadingAnimationsEnabled = false
         panel.delegate = nil
         self.panel = nil
         panel.dismiss = nil
@@ -113,6 +119,14 @@ public final class PopupController: NSObject, NSWindowDelegate {
 
     public func windowDidResignKey(_ notification: Notification) {
         if !isPinned { close() }
+    }
+
+    public func windowDidChangeOcclusionState(_ notification: Notification) {
+        updateLoadingMotion()
+    }
+
+    @objc private func updateLoadingMotion(_ notification: Notification? = nil) {
+        body?.loadingAnimationsEnabled = panel?.occlusionState.contains(.visible) == true && !reduceMotion()
     }
 
     private func layout(at anchor: NSPoint, in screen: NSRect) {

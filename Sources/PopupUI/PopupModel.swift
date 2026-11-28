@@ -13,11 +13,24 @@ public struct PopupSection: Equatable, Sendable {
     public let title: String
     public let rows: [PopupRow]
     public let chart: PopupChart?
+    struct Loading: Equatable, Sendable {
+        let message: String
+        let reservedRows: Int
+    }
+    private(set) var loadingState: Loading?
+    public var isLoading: Bool { loadingState != nil }
 
     public init(title: String, rows: [PopupRow] = [], chart: PopupChart? = nil) {
         self.title = title
         self.rows = rows
         self.chart = chart
+    }
+
+    /// Supply a localized status message, not a placeholder measurement.
+    public static func loading(title: String, message: String, reservingRows: Int = 1) -> Self {
+        var section = Self(title: title)
+        section.loadingState = Loading(message: message, reservedRows: max(1, reservingRows))
+        return section
     }
 }
 

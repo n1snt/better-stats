@@ -4,6 +4,7 @@ import PopupUI
 extension AppDelegate {
     func loadNetworkConfiguration(forPopup: Bool) {
         let selection = preferences.selectedInterface
+        let panel = forPopup ? popups.visibleController(for: .network) : nil
         Task { [weak self] in
             let snapshot = await Task.detached(priority: .utility) {
                 try? NetworkConfiguration.read(selectedInterface: selection)
@@ -15,7 +16,7 @@ extension AppDelegate {
                 interfaces = ids
                 settings?.update(settingsModel)
             }
-            guard forPopup, popups.isVisible(.network) else { return }
+            guard let panel, panel === popups.visibleController(for: .network) else { return }
             func list(_ values: [String]?) -> String? {
                 guard let values, !values.isEmpty else { return nil }
                 return values.joined(separator: ", ")

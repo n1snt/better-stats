@@ -8,7 +8,8 @@ actor ProcessLists {
 
     func endCPUList() { cpu = nil }
 
-    func rows(for metric: Metric, limit: Int, combined: Bool) async -> [PopupRow] {
+    /// A CPU ranking needs two snapshots; nil means its baseline is still being collected.
+    func rows(for metric: Metric, limit: Int, combined: Bool) async -> [PopupRow]? {
         guard limit > 0 else { return [] }
         do {
             switch metric {
@@ -25,7 +26,7 @@ actor ProcessLists {
             default: return []
             }
         } catch CPUReadError.noInterval {
-            return [PopupRow("Collecting process usage…", nil)]
+            return nil
         } catch {
             return [PopupRow("Process list unavailable", nil)]
         }

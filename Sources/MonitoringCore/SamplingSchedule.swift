@@ -25,5 +25,10 @@ public struct SamplingSchedule: Sendable {
         return due
     }
 
+    public mutating func request(_ metric: Metric, at now: Double) {
+        guard periods[metric] != nil else { return }
+        deadlines[metric] = now
+    }
+
     public var nextDeadline: Double? { deadlines.values.min() }
 }

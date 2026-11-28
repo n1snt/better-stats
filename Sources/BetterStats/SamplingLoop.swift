@@ -21,6 +21,11 @@ final class SamplingLoop {
         if !reading { arm() }
     }
 
+    func request(_ metric: Metric) {
+        schedule.request(metric, at: ProcessInfo.processInfo.systemUptime)
+        if !reading { arm() }
+    }
+
     private func arm() {
         guard let next = schedule.nextDeadline else {
             timer.schedule(deadline: .distantFuture)

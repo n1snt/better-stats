@@ -22,6 +22,7 @@ let package = Package(
             "SensorsFeature", "StatsUI", "PopupUI", "SettingsUI", "AlertFeature",
         ]),
         .testTarget(name: "MonitoringCoreTests", dependencies: ["MonitoringCore"]),
+        .testTarget(name: "BetterStatsTests", dependencies: ["BetterStats", "MonitoringCore", "PopupUI", "SensorsFeature"]),
         .testTarget(name: "CPUFeatureTests", dependencies: ["CPUFeature"]),
         .testTarget(name: "RAMFeatureTests", dependencies: ["RAMFeature"]),
         .testTarget(name: "NetworkFeatureTests", dependencies: ["NetworkFeature"]),

@@ -4,8 +4,12 @@ import PopupUI
 import RAMFeature
 
 struct CPUDetails: Sendable {
+    enum Frequency: Sendable {
+        case collecting, measured(Double?)
+    }
+
     let temperatureCelsius: Double?
-    let frequencyMHz: Double?
+    let frequency: Frequency
     let limits: CPUPowerLimits?
 }
 
@@ -17,9 +21,13 @@ func cpuSummary(_ sample: CPUSample?, details: CPUDetails?, units: PopupUnits, u
         let value = Measurement(value: $0, unit: UnitTemperature.celsius).converted(to: units.temperature)
         return value.value.formatted(.number.precision(.fractionLength(0))) + value.unit.symbol
     }
-    var rows: [PopupSummary.Detail] = [.init("thermometer", "Temperature", temperature)]
+    var rows: [PopupSummary.Detail] = [.init("thermometer", "Temperature", details == nil ? "Loading…" : temperature)]
     #if arch(arm64)
-    rows.append(.init("waveform.path.ecg", "Frequency", details?.frequencyMHz.map { "\(Int($0.rounded())) MHz" }))
+    let frequency: String? = switch details?.frequency {
+    case nil, .collecting: "Loading…"
+    case let .measured(mhz): mhz.map { "\(Int($0.rounded())) MHz" }
+    }
+    rows.append(.init("waveform.path.ecg", "Frequency", frequency))
     #endif
     rows.append(.init("clock", "Uptime", uptime))
     return PopupSummary(title: "CPU usage", usage: sample?.totalUsage, segments: segments, details: rows)

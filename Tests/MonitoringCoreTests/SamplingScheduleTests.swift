@@ -2,6 +2,17 @@ import MonitoringCore
 import XCTest
 
 final class SamplingScheduleTests: XCTestCase {
+    func testRequestReadsAnEnabledModuleOnceWithoutEnablingOthers() {
+        var plan = SamplingSchedule()
+        plan.configure([.sensors: .sixty, .ram: .ten], at: 0)
+        _ = plan.takeDue(at: 0)
+        plan.request(.cpu, at: 1)
+        plan.request(.sensors, at: 2)
+        XCTAssertEqual(plan.takeDue(at: 2), [.sensors])
+        XCTAssertTrue(plan.takeDue(at: 2).isEmpty)
+        XCTAssertEqual(plan.nextDeadline, 10)
+    }
+
     func testReadersShareWakeupWhenDueAndSkipMissedTicks() {
         var plan = SamplingSchedule()
         plan.configure([.cpu: .one, .sensors: .five], at: 20)
