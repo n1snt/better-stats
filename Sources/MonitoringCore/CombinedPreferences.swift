@@ -27,7 +27,7 @@ public struct CombinedPreferences: Equatable, Sendable {
     private let order: [Metric]
 
     public init(_ defaults: UserDefaults = .standard) {
-        summary = defaults.bool(forKey: Key.summary)
+        summary = defaults.object(forKey: Key.summary) as? Bool ?? true
         separator = defaults.bool(forKey: Key.separator)
         let space = defaults.object(forKey: Key.spacing) as? Int ?? Self.defaultSpacing
         spacing = (0...8).contains(space) ? space : Self.defaultSpacing

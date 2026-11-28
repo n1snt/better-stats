@@ -22,6 +22,7 @@ import Testing
     let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set(["RAM", "GPU"], forKey: CombinedPreferences.Key.order)
+    defaults.set(false, forKey: CombinedPreferences.Key.summary)
     defaults.set(4, forKey: CombinedPreferences.Key.spacing)
     defaults.set(true, forKey: CombinedPreferences.Key.separator)
     var opened: [Metric] = []
@@ -35,7 +36,7 @@ import Testing
     #expect(sections[2].frame.minX == sections[1].frame.maxX + 11)
     group.activate(atX: sections[1].frame.maxX + 4)
     group.activate(atX: sections[2].frame.midX, modifiers: .option)
-    #expect(opened == [.ram, .gpu]) // Opting into combined mode alone must not change existing clicks.
+    #expect(opened == [.ram, .gpu]) // An explicit module-details preference still wins.
     defaults.set(["GPU", "RAM"], forKey: CombinedPreferences.Key.order)
     defaults.set(false, forKey: CombinedPreferences.Key.separator)
     NotificationCenter.default.post(name: CombinedPreferences.changed, object: nil)
@@ -49,6 +50,7 @@ import Testing
     let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set("optionShift", forKey: CombinedPreferences.Key.modifier)
+    defaults.set(false, forKey: CombinedPreferences.Key.summary)
     var opened: [Metric] = []
     var historyRequests: [Metric] = []
     var settingsOpened = false
@@ -92,7 +94,7 @@ import Testing
     NotificationCenter.default.post(name: CombinedPreferences.changed, object: nil)
     #expect(summary.rows.first === cpu && summary.rows.last === originalGPU)
     defaults.removeObject(forKey: CombinedPreferences.Key.order)
-    defaults.set(true, forKey: CombinedPreferences.Key.summary)
+    defaults.removeObject(forKey: CombinedPreferences.Key.summary)
     NotificationCenter.default.post(name: CombinedPreferences.changed, object: nil)
     group.activate(atX: 0, modifiers: [.option, .shift])
     #expect(group.summary == nil && opened == [.gpu, .gpu, .gpu])

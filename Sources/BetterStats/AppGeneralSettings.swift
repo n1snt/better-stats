@@ -19,7 +19,7 @@ extension AppDelegate {
         var model = GeneralSettingsModel()
         model.temperature = defaults.string(forKey: "temperature_units").flatMap(TemperatureChoice.init(rawValue:)) ?? .system
         model.interval = updateInterval
-        model.combinedModules = defaults.bool(forKey: "combinedModules")
+        model.combinedModules = preferences.combinedModules
         model.dockIcon = NSApp.activationPolicy() == .regular
         model.release = generalState.release
         model.login = generalState.login
@@ -39,7 +39,7 @@ extension AppDelegate {
             applyPreferences()
             return
         case let .combinedModules(enabled):
-            defaults.set(enabled, forKey: "combinedModules")
+            preferences.combinedModules = enabled
             applyPreferences()
             return
         case let .dockIcon(enabled):
