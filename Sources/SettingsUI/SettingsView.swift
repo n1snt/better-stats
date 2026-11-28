@@ -6,15 +6,21 @@ struct SettingsView: View {
     let send: (SettingsAction) -> Void
 
     var body: some View {
+        switch state.page {
+        case .dashboard: DashboardView()
+        case .general: GeneralSettingsView(model: state.model, send: send)
+        case let .module(module): moduleSettings(module)
+        }
+    }
+
+    private func moduleSettings(_ module: Metric) -> some View {
         ScrollView {
-            let module = state.module
             VStack(alignment: .leading, spacing: 16) {
                 ModuleOverview(module: module, enabled: state.model.enabled.contains(module)) {
                     send(.setEnabled(module, $0))
                 }
-                ModuleDisplaySettings(module: state.module, model: state.model, send: send)
+                ModuleDisplaySettings(module: module, model: state.model, send: send)
                 SettingsSection(title: "Sampling") {
-                    let module = state.module
                     intervalRow("Update interval", selected: state.model.intervals[module]) {
                         send(.setInterval(module, $0))
                     }
@@ -25,10 +31,9 @@ struct SettingsView: View {
                         }
                     }
                 }
-                if state.module == .network { networkSection }
-                if state.module == .sensors { sensorRow }
-                if (state.module == .cpu || state.module == .ram), let alert = state.model.alerts[state.module] {
-                    let module = state.module
+                if module == .network { networkSection }
+                if module == .sensors { sensorRow }
+                if (module == .cpu || module == .ram), let alert = state.model.alerts[module] {
                     UtilizationAlertRow(title: module == .cpu ? "Total load" : "Usage", alert: alert) {
                         send(.setAlertThreshold(module, percent: $0))
                     }
@@ -41,7 +46,7 @@ struct SettingsView: View {
             .padding(.bottom, 20)
             .frame(maxWidth: .infinity)
         }
-        .id(state.module)
+        .id(module)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

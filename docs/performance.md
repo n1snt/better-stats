@@ -1,6 +1,6 @@
 # Comparing Release builds
 
-No matched performance result yet. The runs below describe each build; their difference isn't a measured speedup.
+See the [side-by-side benchmark](benchmark.md) for measured CPU and memory use with matching menu widgets. This page describes the measurement method and the earlier, unmatched smoke checks.
 
 ## Setup
 

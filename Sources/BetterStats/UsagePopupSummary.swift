@@ -18,8 +18,7 @@ func cpuSummary(_ sample: CPUSample?, details: CPUDetails?, units: PopupUnits, u
         [.init($0.systemLoad, .red), .init($0.userLoad, .blue)]
     } ?? []
     let temperature = details?.temperatureCelsius.map {
-        let value = Measurement(value: $0, unit: UnitTemperature.celsius).converted(to: units.temperature)
-        return value.value.formatted(.number.precision(.fractionLength(0))) + value.unit.symbol
+        units.degrees($0).formatted(.number.precision(.fractionLength(0))) + units.temperature.symbol
     }
     var rows: [PopupSummary.Detail] = [.init("thermometer", "Temperature", details == nil ? "Loading…" : temperature)]
     #if arch(arm64)

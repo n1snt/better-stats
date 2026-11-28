@@ -24,11 +24,14 @@ struct PopupUnits {
         }
     }
 
+    func degrees(_ celsius: Double) -> Double {
+        temperature == .fahrenheit ? celsius * 1.8 + 32 : celsius
+    }
+
     func sensor(_ reading: SensorReading) -> String? {
         guard let value = reading.value, value.isFinite else { return nil }
         if reading.unit == .celsius {
-            let degrees = Measurement(value: value, unit: UnitTemperature.celsius).converted(to: temperature).value
-            return degrees.formatted(.number.precision(.fractionLength(1))) + temperature.symbol
+            return degrees(value).formatted(.number.precision(.fractionLength(1))) + temperature.symbol
         }
         if reading.unit == .rpm {
             if fanPercent, let max = reading.maximumRPM, max.isFinite, max > 0 {

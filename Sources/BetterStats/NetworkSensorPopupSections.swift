@@ -26,9 +26,15 @@ func networkSections(_ sample: NetworkSample?, history: PopupHistory, units: Pop
 
 func sensorSections(_ sample: SensorsSample?, history: PopupHistory, units: PopupUnits, showGroups: Bool = true) -> [PopupSection] {
     let sensor = sample?.selected
+    let chart: PopupChart
+    if history.sensorUnit == .celsius {
+        chart = history.chart(unit: " " + units.temperature.symbol, convert: units.degrees)
+    } else {
+        chart = history.chart(unit: history.sensorUnit.map { " " + $0.rawValue } ?? "")
+    }
     var sections = [PopupSection(title: sensor?.name ?? "Selected sensor", rows: [
         PopupRow("Reading", sensor.flatMap(units.sensor))
-    ], chart: history.chart(unit: history.sensorUnit.map { " " + $0.rawValue } ?? ""))]
+    ], chart: chart)]
     guard showGroups else { return sections }
     let groups: [(SensorUnit, String)] = [(.rpm, "Fans"), (.celsius, "Temperature"), (.volts, "Voltage"),
                                           (.amperes, "Current"), (.watts, "Power"), (.wattHours, "Energy")]

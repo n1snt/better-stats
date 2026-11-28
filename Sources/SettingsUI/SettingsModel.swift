@@ -27,13 +27,15 @@ public struct SettingsModel: Equatable, Sendable {
     public let selectedInterface: String?
     public let processIntervals: [Metric: SampleInterval]
     public let colors: [Metric: WidgetColor]
+    public let general: GeneralSettingsModel
 
     public init(enabled: Set<Metric>, intervals: [Metric: SampleInterval], paused: Bool,
                 sensors: [SensorChoice] = [], selectedSensorID: String? = nil,
                 alerts: [Metric: UtilizationAlert] = [:], styles: [Metric: MenuBarStyle] = [:],
                 processLimits: [Metric: Int] = [:], combinedRAMProcesses: Bool = false,
                 networkInterfaces: [String] = [], selectedInterface: String? = nil,
-                processIntervals: [Metric: SampleInterval] = [:], colors: [Metric: WidgetColor] = [:]) {
+                processIntervals: [Metric: SampleInterval] = [:], colors: [Metric: WidgetColor] = [:],
+                general: GeneralSettingsModel = .init()) {
         self.enabled = enabled
         self.intervals = intervals
         self.paused = paused
@@ -47,10 +49,12 @@ public struct SettingsModel: Equatable, Sendable {
         self.selectedInterface = selectedInterface
         self.processIntervals = processIntervals
         self.colors = colors
+        self.general = general
     }
 }
 
 public enum SettingsAction: Equatable, Sendable {
+    case general(GeneralSettingsAction)
     case setEnabled(Metric, Bool)
     case setInterval(Metric, SampleInterval)
     case setPaused(Bool)

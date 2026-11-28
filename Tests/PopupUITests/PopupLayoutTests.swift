@@ -95,7 +95,8 @@ import Testing
     for width: CGFloat in [264, 220] {
         header.setFrameSize(NSSize(width: width, height: PopupHeader.height))
         #expect(title.frame.minX - buttons[1].frame.maxX == 4)
-        #expect(buttons[2].frame.minX - title.frame.maxX == 4)
+        #expect(title.frame.midX == header.bounds.midX)
+        #expect(buttons[2].frame.minX - title.frame.maxX >= 4)
         #expect(abs(title.frame.midY - header.bounds.midY) <= 0.5)
         #expect(buttons[0].frame.minX == width - buttons[2].frame.maxX)
         #expect(buttons.allSatisfy {

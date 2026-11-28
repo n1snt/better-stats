@@ -6,6 +6,7 @@ import SensorsFeature
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let preferences = MonitorPreferences()
+    let generalState = AppGeneralSettingsState()
     let collector = MetricCollector()
     let alerts = AppAlerts()
     let processLists = ProcessLists()
@@ -33,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
+        startGeneralSettings()
         applyPreferences()
     }
 
@@ -84,7 +86,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applyPreferences() {
         generation &+= 1
         let enabled = Metric.allCases.filter { preferences.isEnabled($0) }
-        statusItems.configure(enabled: enabled, paused: preferences.paused, styles: widgetStyles, colors: widgetColors)
+        statusItems.configure(enabled: enabled, paused: preferences.paused, styles: widgetStyles, colors: widgetColors,
+                              combined: UserDefaults.standard.bool(forKey: "combinedModules"))
+        popups.refreshDisplayPreferences()
         let active = sleeping || preferences.paused ? [] : enabled
         let activeSet = Set(active)
         latest = latest.filter { activeSet.contains($0.key) }
