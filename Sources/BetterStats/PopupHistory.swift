@@ -1,0 +1,62 @@
+import Foundation
+import MonitoringCore
+import PopupUI
+import SensorsFeature
+
+/// Append in place while closed. Only materialize time-ordered chart arrays for an open popup.
+struct PopupHistory {
+    private struct Point {
+        let first, second: Double?
+    }
+    private let capacity: Int
+    private var points: [Point] = []
+    private var next = 0
+    private var sensorKey: String?
+    private(set) var sensorUnit: SensorUnit?
+
+    init(capacity: Int) { self.capacity = min(1024, max(1, capacity)) }
+
+    mutating func record(_ reading: MetricReading) {
+        switch reading {
+        case .cpu(let sample): append(sample.totalUsage * 100)
+        case .ram(let sample): append(sample.usage * 100)
+        case .network(let sample): append(sample.receivedBytesPerSecond, sample.sentBytesPerSecond)
+        case .sensors(let sample):
+            if let sensor = sample.selected, sensor.key != sensorKey || sensor.unit != sensorUnit {
+                points.removeAll(keepingCapacity: true)
+                next = 0
+                sensorKey = sensor.key
+                sensorUnit = sensor.unit
+            }
+            append(sample.selected?.value)
+        case .unavailable: gap()
+        }
+    }
+
+    mutating func gap() { append(nil) }
+
+    private mutating func append(_ first: Double?, _ second: Double? = nil) {
+        let point = Point(first: first, second: second)
+        if points.count < capacity { points.append(point) } else { points[next] = point }
+        next = (next + 1) % capacity
+    }
+
+    func chart(unit: String, second: Bool = false) -> PopupChart {
+        let offset = points.count == capacity ? next : 0
+        let samples = points.indices.map { index in
+            let point = points[(index + offset) % capacity]
+            return second ? point.second : point.first
+        }
+        return PopupChart(samples: samples, capacity: capacity, unit: unit)
+    }
+
+    static func capacity(for metric: Metric, defaults: UserDefaults = .standard) -> Int {
+        switch metric {
+        case .sensors: return 120
+        default:
+            let suffix = metric == .network ? "chartHistory" : "lineChartHistory"
+            let configured = defaults.integer(forKey: "\(metric.rawValue)_\(suffix)")
+            return configured > 0 ? min(1024, configured) : 180
+        }
+    }
+}

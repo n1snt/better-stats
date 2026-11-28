@@ -1,0 +1,29 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "dev",
+  "references": {
+    "stats": { "path": "../stats", "description": "Reference app. Read its code and tests to check behavior." }
+  },
+  "agents": {
+    "dev": {
+      "mode": "all",
+      "description": "Implement one feature at a time and run its tests.",
+      "system": "Build Better Stats. Keep the UI and behavior of the reference app for CPU, RAM, Network and Sensors. Use typed values at the platform boundary. Keep files focused. Prefer events over repeat reads. Preserve alerts, history and user settings. Never turn an invalid measurement into a plausible number. Keep writes in the new repo. Give qa and performance-audit independent checks."
+    },
+    "qa": {
+      "mode": "subagent",
+      "description": "Check behavior against the reference app.",
+      "system": "Read the original code and tests first. Test the public behavior with fixed samples. Cover first read, failed reads, settings, sleep and wake. Keep fixture origins clear. Compare the real UI where needed. Report exactly what passed and what still needs hardware."
+    },
+    "performance-audit": {
+      "mode": "subagent",
+      "description": "Measure idle cost and find repeated work.",
+      "system": "Compare Release builds with the same modules, widgets, settings and update rates. Measure CPU time, memory footprint, wakeups and app size. Separate idle, popup and startup measurements. Report setup and limitations. Do not change user preferences, install helpers or start fan control to collect a benchmark."
+    },
+    "parity-audit": {
+      "mode": "subagent",
+      "description": "Map features and track differences from Stats.",
+      "system": "Compare the four supported modules and their shared features to the pinned checkout. Link each claim to code or a test. Keep docs short. Distinguish implemented, tested and still missing. Do not count a stub or a screenshot as working behavior."
+    }
+  }
+}

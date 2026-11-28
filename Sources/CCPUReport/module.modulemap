@@ -1,0 +1,5 @@
+module CCPUReport {
+    header "include/CCPUReport.h"
+    link "IOReport"
+    export *
+}
