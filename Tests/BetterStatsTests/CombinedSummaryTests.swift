@@ -62,7 +62,6 @@ import Testing
     content.addSubview(button)
     button.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([button.widthAnchor.constraint(equalTo: content.widthAnchor),
-                                 button.heightAnchor.constraint(equalTo: content.heightAnchor),
                                  button.leadingAnchor.constraint(equalTo: content.leadingAnchor),
                                  button.bottomAnchor.constraint(equalTo: content.bottomAnchor)])
     content.layoutSubtreeIfNeeded()
@@ -83,8 +82,24 @@ import Testing
     NotificationCenter.default.post(name: CombinedPreferences.changed, object: nil)
     group.activate(atX: 0, modifiers: [.option, .shift])
     #expect(group.summary == nil && opened == [.gpu, .gpu, .gpu])
-    group.activate(atX: 0)
-    #expect(group.summary != nil)
+    let sections = try #require(button.accessibilityChildren() as? [NSButton])
+    let gap = sections[0].frame.maxX
+    #expect(sections[1].frame.minX == gap + 4)
+    #expect(button.bounds.height == NSStatusBar.system.thickness)
+    // Send a click in the default gap through AppKit's hit testing and button tracking.
+    let point = button.convert(NSPoint(x: gap + 2, y: button.bounds.midY), to: nil)
+    func mouseEvent(_ type: NSEvent.EventType) throws -> NSEvent {
+        try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: host.windowNumber,
+                                       context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+    }
+    NSApp.postEvent(try mouseEvent(.leftMouseUp), atStart: true)
+    NSApp.sendEvent(try mouseEvent(.leftMouseDown))
+    #expect(group.summary?.isShown == true)
+    group.activate(atX: -1) // AppKit also accepts clicks in the status item's outer padding.
+    #expect(group.summary == nil)
+    group.activate(atX: group.item.length)
+    #expect(group.summary?.isShown == true)
     items.configure(enabled: [.gpu], paused: true, styles: [:], colors: [:], combined: true)
     #expect(group.summary == nil && items.combinedItem == nil)
 }

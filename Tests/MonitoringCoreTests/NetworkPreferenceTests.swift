@@ -10,6 +10,7 @@ final class NetworkPreferenceTests: XCTestCase {
         let original = NetworkPreferences(defaults)
         XCTAssertFalse(original.publicIP)
         XCTAssertEqual(original.probeHost, "")
+        XCTAssertEqual(original.probeInterval, .two)
         XCTAssertEqual(original.accounting, .interface)
         XCTAssertNil(original.threshold)
         defaults.set(true, forKey: NetworkPreferences.Key.thresholdOn)
@@ -17,7 +18,9 @@ final class NetworkPreferenceTests: XCTestCase {
         defaults.set("KB", forKey: NetworkPreferences.Key.thresholdUnit)
         defaults.set("bit", forKey: NetworkPreferences.Key.base)
         defaults.set("MB", forKey: NetworkPreferences.Key.unit)
+        defaults.set(1, forKey: NetworkPreferences.Key.interval)
         let prefs = NetworkPreferences(defaults)
+        XCTAssertEqual(prefs.probeInterval, .one)
         // Stats main.swift: either direction reaching the threshold activates both widget directions.
         XCTAssertEqual(prefs.widgetRates(upload: 10, download: 999).download, 0)
         XCTAssertEqual(prefs.widgetRates(upload: 10, download: 1000).upload, 10)

@@ -24,7 +24,7 @@ public final class MonitorPreferences {
         switch metric {
         case .disk: return .ten
         case .battery, .bluetooth: return .fifteen
-        default: return .one
+        default: return .standard
         }
     }
 
@@ -64,7 +64,7 @@ public final class MonitorPreferences {
     }
 
     public func processInterval(for metric: Metric) -> SampleInterval {
-        SampleInterval(rawValue: defaults.integer(forKey: "\(metric.rawValue)_updateTopInterval")) ?? .one
+        SampleInterval(rawValue: defaults.integer(forKey: "\(metric.rawValue)_updateTopInterval")) ?? .standard
     }
 
     public func setProcessInterval(_ interval: SampleInterval, for metric: Metric) {

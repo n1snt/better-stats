@@ -4,7 +4,7 @@ import SwiftUI
 struct CombinedModuleSettings: View {
     @AppStorage(CombinedPreferences.Key.summary) private var summary = false
     @AppStorage(CombinedPreferences.Key.separator) private var separator = false
-    @AppStorage(CombinedPreferences.Key.spacing) private var spacing = 0
+    @AppStorage(CombinedPreferences.Key.spacing) private var spacing = CombinedPreferences.defaultSpacing
     @AppStorage(CombinedPreferences.Key.modifier) private var savedModifier = ""
     @State private var order = CombinedPreferences().ordered(Metric.allCases)
 
@@ -36,14 +36,7 @@ struct CombinedModuleSettings: View {
                 Toggle("Show separator", isOn: $separator).toggleStyle(.switch).labelsHidden()
             }
             Divider()
-            DisclosureGroup("Module order") {
-                ForEach(order, id: \.self) { metric in
-                    SettingsRow(title: metric.rawValue) {
-                        moveButton(metric, by: -1)
-                        moveButton(metric, by: 1)
-                    }
-                }
-            }
+            moduleOrder
         }
         .onChange(of: summary) { _ in changed() }
         .onChange(of: savedModifier) { _ in changed() }
@@ -53,6 +46,29 @@ struct CombinedModuleSettings: View {
             let saved = CombinedPreferences().ordered(Metric.allCases)
             if order != saved { order = saved }
         }
+    }
+
+    private var moduleOrder: some View {
+        DisclosureGroup {
+            VStack(spacing: 0) {
+                ForEach(order, id: \.self) { metric in
+                    Divider()
+                    HStack(spacing: 8) {
+                        ModuleTile(module: metric, size: 18)
+                        Text(metric.rawValue)
+                        Spacer(minLength: 0)
+                        moveButton(metric, by: -1)
+                        moveButton(metric, by: 1)
+                    }
+                    .frame(minHeight: 36)
+                }
+            }
+            .padding(.leading, 18)
+        } label: {
+            // The native disclosure adds vertical space around its label.
+            Text("Module order").frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        }
+        .frame(minHeight: 36)
     }
 
     private func moveButton(_ metric: Metric, by step: Int) -> some View {

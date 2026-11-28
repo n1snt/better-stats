@@ -21,7 +21,10 @@ final class SettingsWindowTests: XCTestCase {
         let sidebar = try XCTUnwrap(sidebar(in: try XCTUnwrap(window.contentView)))
         let modules: [Metric] = [.cpu, .gpu, .ram, .disk, .sensors, .network, .battery, .bluetooth, .clock]
         XCTAssertEqual(sidebar.numberOfRows, modules.count + 1)
-        let firstRowHeight = sidebar.rect(ofRow: 0).height
+        let firstRow = sidebar.rect(ofRow: 0)
+        let closeButton = try XCTUnwrap(window.standardWindowButton(.closeButton))
+        XCTAssertLessThanOrEqual(sidebar.convert(firstRow, to: nil).maxY, closeButton.convert(closeButton.bounds, to: nil).minY)
+        let firstRowHeight = firstRow.height
         XCTAssertGreaterThanOrEqual(firstRowHeight, 38)
         for row in 1..<sidebar.numberOfRows {
             XCTAssertEqual(sidebar.rect(ofRow: row).height, firstRowHeight, accuracy: 0.5)
@@ -143,6 +146,65 @@ final class SettingsWindowTests: XCTestCase {
         controller.open()
         XCTAssertTrue(query(window) { _ in list.selectedRow == 0 ? true : nil } ?? false)
         XCTAssertEqual(selected, [.network])
+    }
+
+    func testNetworkSwitchRowsUseTheDetailWidth() throws {
+        _ = NSApplication.shared
+        let restore = activateAccessibility()
+        defer { restore() }
+        let controller = SettingsWindow(model: .init(enabled: [.network], intervals: [.network: .two], paused: false)) { _ in }
+        let window = try XCTUnwrap(controller.window)
+        let originalFrame = window.frame
+        defer { window.setFrame(originalFrame, display: false); window.orderOut(nil) }
+        controller.open(module: .network)
+        for width in [760, 1_100] {
+            window.setContentSize(.init(width: width, height: 1_000))
+            for title in ["Widget activation threshold", "Look up public IP with ip.mac-stats.com"] {
+                let frame: NSRect? = query(window) { nodes in
+                    nodes.first {
+                        $0.accessibilityRole?() == .checkBox &&
+                            [$0.accessibilityLabel?(), $0.accessibilityTitle?()].contains(title)
+                    }?.accessibilityFrame?()
+                }
+                let switchFrame = try XCTUnwrap(frame)
+                XCTAssertLessThan(window.frame.maxX - switchFrame.maxX, 40, title)
+            }
+        }
+    }
+
+    func testCombinedOrderMatchesSettingsRowRhythmAndDisclosesMoveControls() throws {
+        _ = NSApplication.shared
+        let restore = activateAccessibility()
+        defer { restore() }
+        var general = GeneralSettingsModel()
+        general.combinedModules = true
+        let controller = SettingsWindow(model: .init(enabled: [], intervals: [:], paused: false, general: general)) {
+            XCTAssertEqual($0, .general(.refreshLogin))
+        }
+        let window = try XCTUnwrap(controller.window)
+        func control(_ role: NSAccessibility.Role, named label: String) throws -> AnyObject {
+            try XCTUnwrap(query(window) { nodes in nodes.first {
+                $0.accessibilityRole?() == role &&
+                    [$0.accessibilityLabel?(), $0.accessibilityTitle?()].contains(label)
+            } }, "Missing \(label)")
+        }
+        XCTAssertEqual(try control(.button, named: "General Settings").accessibilityPerformPress?(), true)
+        let order = try control(.disclosureTriangle, named: "Module order")
+        let orderFrame = try XCTUnwrap(order.accessibilityFrame?())
+        let separator = try control(.checkBox, named: "Show separator")
+        let separatorFrame = try XCTUnwrap(separator.accessibilityFrame?())
+        XCTAssertEqual(separatorFrame.midY - orderFrame.midY, 37, accuracy: 1)
+        let collapsed: Any? = order.accessibilityValue?()
+        XCTAssertEqual((collapsed as? NSNumber)?.intValue, 0)
+
+        XCTAssertEqual(order.accessibilityPerformPress?(), true)
+        let ordered = CombinedPreferences().ordered(Metric.allCases)
+        let first = try control(.button, named: "Move \(ordered[0].rawValue) down")
+        let second = try control(.button, named: "Move \(ordered[1].rawValue) down")
+        let firstFrame = try XCTUnwrap(first.accessibilityFrame?())
+        let secondFrame = try XCTUnwrap(second.accessibilityFrame?())
+        XCTAssertGreaterThanOrEqual(firstFrame.midY - secondFrame.midY, 36)
+        XCTAssertEqual(firstFrame.midX, secondFrame.midX, accuracy: 1)
     }
 
     // Synthetic hot-plug: a persisted sensor disappears and reappears with a

@@ -24,6 +24,7 @@ public enum Metric: String, CaseIterable, Sendable {
 }
 
 public enum SampleInterval: Int, CaseIterable, Sendable {
+    public static let standard: Self = .two
     case one = 1, two = 2, three = 3, five = 5
     case ten = 10, fifteen = 15, thirty = 30, sixty = 60
 }

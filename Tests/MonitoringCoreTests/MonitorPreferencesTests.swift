@@ -4,21 +4,28 @@ import XCTest
 
 final class MonitorPreferencesTests: XCTestCase {
     @MainActor
-    func testFreshInstallAndSavedSettingsMatchReference() throws {
+    func testFreshInstallDefaultsAndSavedOverrides() throws {
         let name = "tests.betterstats.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let preferences = MonitorPreferences(defaults: defaults)
         XCTAssertEqual(Metric.allCases.filter { preferences.isEnabled($0) }, [.cpu, .ram, .network])
-        XCTAssertEqual(preferences.interval(for: .cpu), .one)
+        for metric in [Metric.cpu, .gpu, .ram, .sensors, .network, .clock] {
+            XCTAssertEqual(preferences.interval(for: metric), .two)
+        }
+        XCTAssertEqual(preferences.processInterval(for: .cpu), .two)
         XCTAssertEqual(preferences.interval(for: .disk), .ten)
+        XCTAssertEqual(preferences.interval(for: .battery), .fifteen)
+        XCTAssertEqual(preferences.interval(for: .bluetooth), .fifteen)
         XCTAssertEqual(Metric.allCases, [.cpu, .gpu, .ram, .disk, .sensors, .network, .battery, .bluetooth, .clock])
         XCTAssertEqual(preferences.selectedSensor, "Average System Total")
-        preferences.setInterval(.two, for: .cpu)
+        preferences.setInterval(.one, for: .cpu)
+        preferences.setProcessInterval(.one, for: .cpu)
         preferences.setEnabled(true, for: .sensors)
         preferences.paused = true
         let restored = MonitorPreferences(defaults: defaults)
-        XCTAssertEqual(restored.interval(for: .cpu), .two)
+        XCTAssertEqual(restored.interval(for: .cpu), .one)
+        XCTAssertEqual(restored.processInterval(for: .cpu), .one)
         XCTAssertTrue(restored.isEnabled(.sensors))
         XCTAssertTrue(restored.paused)
     }

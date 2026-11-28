@@ -15,7 +15,7 @@ struct NetworkModuleSettings: View {
     @AppStorage(Key.mode) private var mode = NetworkProbeMode.icmp
     @AppStorage(Key.icmp) private var icmp = ""
     @AppStorage(Key.http) private var http = ""
-    @AppStorage(Key.interval) private var interval = SampleInterval.one
+    @AppStorage(Key.interval) private var interval = SampleInterval.standard
     @AppStorage(Key.vpn) private var vpn = false
     @AppStorage(Key.text) private var template = "$addr.public - $status"
     @State private var host = ""
@@ -31,12 +31,10 @@ struct NetworkModuleSettings: View {
             Divider()
             choices("Reset data usage", $reset) { $0.rawValue }
             Divider()
-            Toggle("Adjust bandwidth on VPN connections", isOn: notifying($vpn))
-                .toggleStyle(.switch).frame(minHeight: 36)
+            toggle("Adjust bandwidth on VPN connections", $vpn)
         }
         SettingsSection(title: "Menu bar activity") {
-            Toggle("Widget activation threshold", isOn: notifying($thresholdOn))
-                .toggleStyle(.switch).frame(minHeight: 36)
+            toggle("Widget activation threshold", $thresholdOn)
             if thresholdOn {
                 Divider()
                 SettingsRow(title: "Minimum activity") {
@@ -49,8 +47,7 @@ struct NetworkModuleSettings: View {
             }
         }
         SettingsSection(title: "Public IP") {
-            Toggle("Look up public IP with ip.mac-stats.com", isOn: notifying($publicIP))
-                .toggleStyle(.switch).frame(minHeight: 36)
+            toggle("Look up public IP with ip.mac-stats.com", $publicIP)
             if publicIP {
                 Divider()
                 choices("Auto-refresh public IP address", $refresh) {
@@ -99,6 +96,12 @@ struct NetworkModuleSettings: View {
             NotificationCenter.default.post(name: NetworkPreferences.changed, object: Metric.network)
         })
     }
+    private func toggle(_ title: String, _ binding: Binding<Bool>) -> some View {
+        SettingsRow(title: title) {
+            Toggle(title, isOn: notifying(binding)).labelsHidden().toggleStyle(.switch)
+        }
+    }
+
     private func choices<T: Hashable & CaseIterable>(_ title: String, _ binding: Binding<T>,
                                                       label: @escaping (T) -> String) -> some View {
         SettingsRow(title: title) {

@@ -89,7 +89,7 @@ final class GPUReader {
         if previousGPU != best.device.id { processes = GPUProcesses() }
         previousGPU = best.device.id
         if [3, 5, 8, 10, 15].contains(limit), !hidden.contains("Top processes") {
-            let interval = SampleInterval(rawValue: defaults.integer(forKey: GPUSetting.processInterval.rawValue)) ?? .one
+            let interval = SampleInterval(rawValue: defaults.integer(forKey: GPUSetting.processInterval.rawValue)) ?? .standard
             sample.sections.append(processes.sample(service: best.service, now: DispatchTime.now().uptimeNanoseconds, interval: interval.rawValue, limit: limit))
         } else { processes = GPUProcesses() }
         #endif
