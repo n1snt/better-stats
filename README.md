@@ -1,10 +1,10 @@
-<img src="docs/app-icon.png" width="80" height="80" alt="Better Stats app icon">
-
 # Better Stats
 
 Better Stats is a native Mac menu bar monitor built to be a **lighter, faster alternative to [Stats](https://github.com/exelban/stats)**. Monitor CPU, GPU, RAM, disks, sensors, network traffic, battery and Bluetooth devices, or add a world clock. Choose which readings belong in your menu bar and click one for details.
 
 [Latest release](https://github.com/n1snt/better-stats/releases/latest) · macOS 12 and later · Apple silicon and Intel
+
+[![Better Stats’ combined summary alongside native CPU, GPU, RAM, disk, network, battery, sensor, Bluetooth and clock popups with sample readings.](docs/screenshots/popup-showcase.webp)](docs/screenshots/popup-showcase.webp?raw=true)
 
 ## How much lighter?
 
