@@ -34,8 +34,9 @@ final class PopupHeader: NSView {
         self.title.lineBreakMode = .byTruncatingTail
         self.title.maximumNumberOfLines = 1
         let titleHeight = ceil(self.title.intrinsicContentSize.height)
-        self.title.frame = NSRect(x: pin.frame.maxX + 4, y: floor((Self.height - titleHeight) / 2),
-                                  width: max(0, settings.frame.minX - pin.frame.maxX - 8), height: titleHeight)
+        let titleInset = pin.frame.maxX + 4
+        self.title.frame = NSRect(x: titleInset, y: floor((Self.height - titleHeight) / 2),
+                                  width: max(0, width - 2 * titleInset), height: titleHeight)
         self.title.autoresizingMask = [.width]
         addSubview(self.title)
     }
