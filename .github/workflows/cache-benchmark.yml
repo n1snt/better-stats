@@ -26,10 +26,12 @@ jobs:
           xcodebuild -version
           xcrun --sdk macosx --show-sdk-build-version
           echo "key=explicit-sdk-modules-$(uname -m)-$(xcodebuild -version | tail -1 | awk '{print $3}')-$(xcrun --sdk macosx --show-sdk-build-version)-arm64-x86_64-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
-      - name: Build the universal app cold
+      - &build
+        name: Build and verify the universal app
         run: |
           make app APP_BUILD_FLAGS='--arch arm64 --arch x86_64'
-          lipo ".build/Better Stats.app/Contents/MacOS/BetterStats" -verify_arch arm64 x86_64
+          archs=$(lipo -archs ".build/Better Stats.app/Contents/MacOS/BetterStats")
+          [[ "$archs" == "x86_64 arm64" || "$archs" == "arm64 x86_64" ]]
           du -sh .build/out/SDKExplicitPrecompiledModules
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -52,7 +54,4 @@ jobs:
           path: .build/out/SDKExplicitPrecompiledModules
           key: ${{ needs.cold.outputs.key }}
           fail-on-cache-miss: true
-      - name: Build the universal app with SDK modules restored
-        run: |
-          make app APP_BUILD_FLAGS='--arch arm64 --arch x86_64'
-          lipo ".build/Better Stats.app/Contents/MacOS/BetterStats" -verify_arch arm64 x86_64
+      - *build
