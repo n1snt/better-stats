@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="current" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#71A4FC"/>
+      <stop offset="0.55" stop-color="#86F6EF"/>
+      <stop offset="1" stop-color="#CDFCEA"/>
+    </linearGradient>
+  </defs>
+  <path d="M186 671 C284 671 321 614 410 614 C476 614 492 651 547 651 C639 651 678 511 818 464"
+        fill="none" stroke="url(#current)" stroke-width="51" stroke-linecap="round"/>
+</svg>

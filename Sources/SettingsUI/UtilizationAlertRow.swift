@@ -6,10 +6,8 @@ struct UtilizationAlertRow: View {
     let change: (Int?) -> Void
 
     var body: some View {
-        GroupBox("Notifications") {
-            HStack {
-                Text(title)
-                Spacer()
+        SettingsSection(title: "Notifications") {
+            SettingsRow(title: title) {
                 if let current = alert.activePercent {
                     let percent = Binding<Int>(get: { current }, set: { value in
                         if (1...100).contains(value), value != current { change(value) }
@@ -29,7 +27,6 @@ struct UtilizationAlertRow: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
             }
-            .padding(6)
         }
     }
 }

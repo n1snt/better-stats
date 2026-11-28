@@ -13,95 +13,94 @@ final class WindowState: ObservableObject {
 @MainActor
 public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
     private let state: WindowState
-    private let send: @MainActor (SettingsAction) -> Void
     private let onSelectModule: (@MainActor (Metric) -> Void)?
-    private let toggle = NSSwitch()
-    private let toggleID = NSToolbarItem.Identifier("moduleEnabled")
+    private let split = NSSplitViewController()
 
     public init(model: SettingsModel, onSelectModule: (@MainActor (Metric) -> Void)? = nil,
+                onQuit: @escaping @MainActor () -> Void = { NSApplication.shared.terminate(nil) },
                 onAction: @escaping @MainActor (SettingsAction) -> Void) {
         state = WindowState(model)
         self.onSelectModule = onSelectModule
-        send = onAction
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 480),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        let size = NSSize(width: 760, height: 600)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: true)
         super.init(window: window)
         window.isReleasedWhenClosed = false
-        window.contentMinSize = NSSize(width: 600, height: 320)
-        window.contentViewController = NSHostingController(rootView: SettingsView(
-            state: state, select: { [weak self] module in
-                // AppKit can deliver a sidebar selection while SwiftUI is updating its list.
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.state.module != module else { return }
-                    self.select(module)
-                    self.onSelectModule?(module)
-                }
-            }, send: onAction))
-        window.setContentSize(NSSize(width: 720, height: 480))
+        window.title = "Better Stats"
+        window.toolbarStyle = .unifiedCompact
+
+        let sidebar = SettingsNavigationPane(state: state, select: { [weak self] module in
+            // The SwiftUI list can deliver its selection while updating the AppKit table.
+            DispatchQueue.main.async { [weak self] in self?.visit(module) }
+        }, send: onAction, quit: onQuit)
+        let side = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: sidebar))
+        side.minimumThickness = 184
+        side.maximumThickness = 280
+        side.preferredThicknessFraction = 0.30
+        side.canCollapse = false
+        side.titlebarSeparatorStyle = .none
+        split.splitView.isVertical = true
+        split.addSplitViewItem(side)
+        split.addSplitViewItem(NSSplitViewItem(viewController: NSHostingController(
+            rootView: SettingsView(state: state, send: onAction))))
+        window.contentViewController = split
+        window.contentMinSize = NSSize(width: 620, height: 400)
+        window.setContentSize(size)
+        split.splitView.setPosition(222, ofDividerAt: 0)
         window.center()
         window.setFrameAutosaveName("BetterStats.Settings.WindowFrame")
-        window.toolbarStyle = .unified
+
         let toolbar = NSToolbar(identifier: "BetterStats.Settings.Toolbar")
+        toolbar.displayMode = .iconOnly
         toolbar.delegate = self
         window.toolbar = toolbar
-        toggle.controlSize = .small
-        toggle.target = self
-        toggle.action = #selector(toggleModule)
-        select(.cpu)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
     public func open(module: Metric? = nil) {
-        select(module ?? state.module)
+        if let module, state.module != module {
+            visit(module)
+        } else {
+            onSelectModule?(state.module)
+        }
         window?.deminiaturize(nil)
         NSApp.activate(ignoringOtherApps: true)
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
-        onSelectModule?(state.module)
     }
 
-    /// Call when persisted settings or the sensor inventory change, including after an action.
     public func update(_ model: SettingsModel) {
-        guard state.model != model else { return }
-        state.model = model
-        refreshToggle()
+        if state.model != model { state.model = model }
     }
 
-    private func select(_ module: Metric) {
-        if state.module != module { state.module = module }
-        window?.title = module.rawValue
-        refreshToggle()
-    }
-
-    private func refreshToggle() {
-        toggle.state = state.model.enabled.contains(state.module) ? .on : .off
-        let label = "Enable \(state.module.rawValue)"
-        toggle.setAccessibilityLabel(label)
-        toggle.toolTip = label
-    }
-
-    @objc private func toggleModule() {
-        send(.setEnabled(state.module, toggle.state == .on))
-        refreshToggle()
+    private func visit(_ module: Metric) {
+        guard module != state.module else { return }
+        state.module = module
+        onSelectModule?(module)
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, toggleID]
+        [.sidebarTrackingSeparator]
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         toolbarAllowedItemIdentifiers(toolbar)
     }
 
-    public func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
-                        willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        guard identifier == toggleID else { return nil }
-        let item = NSToolbarItem(itemIdentifier: identifier)
-        item.label = "Enable module"
-        item.view = toggle
-        return item
+}
+
+private struct SettingsNavigationPane: View {
+    @ObservedObject var state: WindowState
+    let select: (Metric) -> Void
+    let send: (SettingsAction) -> Void
+    let quit: () -> Void
+
+    var body: some View {
+        SettingsSidebar(module: state.module, paused: state.model.paused, select: select, togglePause: {
+            send(.setPaused(!state.model.paused))
+        }, quit: quit)
     }
 }

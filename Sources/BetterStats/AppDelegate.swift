@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applyPreferences() {
         generation &+= 1
         let enabled = Metric.allCases.filter { preferences.isEnabled($0) }
-        statusItems.configure(enabled: enabled, paused: preferences.paused, styles: widgetStyles)
+        statusItems.configure(enabled: enabled, paused: preferences.paused, styles: widgetStyles, colors: widgetColors)
         let active = sleeping || preferences.paused ? [] : enabled
         let activeSet = Set(active)
         latest = latest.filter { activeSet.contains($0.key) }
@@ -118,14 +118,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             latest[metric] = reading
             statusItems.update(reading)
-            popups.update(reading)
             alerts.observe(reading)
             if case let .sensors(sample) = reading {
                 temperature = sample.readings.first { $0.key == "Average CPU" }
             }
             if metric == .cpu, popups.isVisible(.cpu) {
-                let rows = await collector.cpuDetails(sharedTemperature: temperature)
-                if version == generation { popups.setExtraRows(rows, for: .cpu) }
+                let details = await collector.cpuDetails(sharedTemperature: temperature)
+                if version == generation { popups.update(reading, details: details) }
+            } else {
+                popups.update(reading)
             }
         }
     }

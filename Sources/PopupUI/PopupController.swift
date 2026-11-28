@@ -4,21 +4,22 @@ import AppKit
 public final class PopupController: NSObject, NSWindowDelegate {
     private let title: String
     private let onSettings: () -> Void
-    private let onQuit: () -> Void
     private let onVisibilityChanged: (Bool) -> Void
     private var model = PopupModel(sections: [])
-    private var panel: NSPanel?
+    private var panel: DetailPanel?
     private var header: PopupHeader?
+    private var headerSurface: NSView?
     private var body: PopupBody?
     private var scroll: NSScrollView?
+    private static var chromeHeight: CGFloat { PopupHeader.height + 3 * PopupBody.gutter }
+    var reduceMotion = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     public private(set) var isPinned = false
     public var isVisible: Bool { panel != nil }
 
-    public init(title: String, onSettings: @escaping () -> Void, onQuit: @escaping () -> Void,
+    public init(title: String, onSettings: @escaping () -> Void,
                 onVisibilityChanged: @escaping (Bool) -> Void = { _ in }) {
         self.title = title
         self.onSettings = onSettings
-        self.onQuit = onQuit
         self.onVisibilityChanged = onVisibilityChanged
     }
 
@@ -39,7 +40,7 @@ public final class PopupController: NSObject, NSWindowDelegate {
     public func show(below anchor: NSView) {
         guard panel == nil, let window = anchor.window, let screen = window.screen else { return }
         let rect = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
-        let width = PopupBody.width + 16
+        let width = min(PopupBody.width, screen.visibleFrame.width)
         let panel = DetailPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: 100),
                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         panel.title = title
@@ -56,17 +57,29 @@ public final class PopupController: NSObject, NSWindowDelegate {
         self.panel = panel
 
         let surface = NSVisualEffectView(frame: NSRect(origin: .zero, size: panel.frame.size))
-        surface.material = .titlebar
+        surface.material = .popover
         surface.blendingMode = .behindWindow
         surface.state = .active
         surface.wantsLayer = true
-        surface.layer?.cornerRadius = 6
+        surface.layer?.cornerCurve = .continuous
+        surface.layer?.cornerRadius = 12
         surface.layer?.masksToBounds = true
         panel.contentView = surface
-        let header = PopupHeader(title: title, target: self, width: width)
+        let header = PopupHeader(title: title, target: self, width: width - 2 * PopupBody.gutter)
         header.pinBeforeDragging = { [weak self] in self?.setPinned(true) }
         self.header = header
-        surface.addSubview(header)
+        let headerSurface: NSView
+        if #available(macOS 26, *) {
+            let glass = NSGlassEffectView(frame: header.frame)
+            glass.style = .regular
+            glass.cornerRadius = PopupHeader.height / 2
+            glass.contentView = header
+            headerSurface = glass
+        } else {
+            headerSurface = header
+        }
+        self.headerSurface = headerSurface
+        surface.addSubview(headerSurface)
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -80,8 +93,7 @@ public final class PopupController: NSObject, NSWindowDelegate {
         self.body = body
         layout(at: NSPoint(x: rect.midX, y: rect.minY - 3), in: screen.visibleFrame)
         body.scroll(.zero)
-        panel.orderFrontRegardless()
-        panel.makeKey()
+        panel.present(animated: !reduceMotion())
         onVisibilityChanged(true)
     }
 
@@ -89,11 +101,13 @@ public final class PopupController: NSObject, NSWindowDelegate {
         guard let panel else { return }
         panel.delegate = nil
         self.panel = nil
-        panel.close()
+        panel.dismiss = nil
         header = nil
+        headerSurface = nil
         body = nil
         scroll = nil
         isPinned = false
+        panel.retire(animated: !reduceMotion())
         onVisibilityChanged(false)
     }
 
@@ -102,16 +116,19 @@ public final class PopupController: NSObject, NSWindowDelegate {
     }
 
     private func layout(at anchor: NSPoint, in screen: NSRect) {
-        guard let panel, let header, let body, let scroll else { return }
+        guard let panel, let headerSurface, let body, let scroll else { return }
         let frame = Self.frame(at: anchor, bodyHeight: body.frame.height, screen: screen)
         panel.setFrame(frame, display: false)
-        header.setFrameOrigin(NSPoint(x: 0, y: frame.height - 42))
-        scroll.frame = NSRect(x: 8, y: 8, width: frame.width - 16, height: max(0, frame.height - 58))
+        let margin = PopupBody.gutter
+        headerSurface.setFrameOrigin(NSPoint(x: margin, y: frame.height - margin - PopupHeader.height))
+        scroll.frame = NSRect(x: 0, y: margin, width: frame.width,
+                              height: max(0, frame.height - Self.chromeHeight))
+        body.setFrameSize(NSSize(width: scroll.contentSize.width, height: body.frame.height))
     }
 
     static func frame(at anchor: NSPoint, bodyHeight: CGFloat, screen: NSRect) -> NSRect {
-        let width = min(PopupBody.width + 16, screen.width)
-        let height = min(bodyHeight + 58, screen.height)
+        let width = min(PopupBody.width, screen.width)
+        let height = min(bodyHeight + chromeHeight, screen.height)
         let inset = min(3, (screen.width - width) / 2)
         let x = max(screen.minX + inset, min(anchor.x - width / 2, screen.maxX - inset - width))
         let y = max(screen.minY, min(anchor.y, screen.maxY) - height)
@@ -128,7 +145,6 @@ public final class PopupController: NSObject, NSWindowDelegate {
         if !isPinned { close() }
         onSettings()
     }
-    @objc func quitApp() { onQuit() }
     @objc func activityOrClose() {
         if isPinned { close(); return }
         close()
@@ -136,10 +152,4 @@ public final class PopupController: NSObject, NSWindowDelegate {
             NSWorkspace.shared.openApplication(at: url, configuration: .init())
         }
     }
-}
-
-private final class DetailPanel: NSPanel {
-    var dismiss: (() -> Void)?
-    override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { dismiss?() }
 }

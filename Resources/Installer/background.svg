@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="640" viewBox="0 0 620 320">
+  <title>Better Stats installer background</title>
+  <defs>
+    <linearGradient id="sky" x2=".87" y2="1">
+      <stop stop-color="#254f6d"/>
+      <stop offset=".52" stop-color="#1d3c58"/>
+      <stop offset="1" stop-color="#172943"/>
+    </linearGradient>
+    <linearGradient id="well" x2="0" y2="1">
+      <stop stop-color="#42657b"/>
+      <stop offset=".8" stop-color="#637887"/>
+      <stop offset="1" stop-color="#637887"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".2" y2="1">
+      <stop stop-color="#c9e9f3" stop-opacity=".5"/>
+      <stop offset=".5" stop-color="#afcfdb" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#d1e3e9" stop-opacity=".31"/>
+    </linearGradient>
+    <linearGradient id="trace" x2="1" y2="0">
+      <stop stop-color="#4a84b6" stop-opacity=".03"/>
+      <stop offset=".6" stop-color="#80bfd6" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#95e1ed" stop-opacity=".27"/>
+    </linearGradient>
+  </defs>
+  <rect width="620" height="320" fill="url(#sky)"/>
+  <!-- One widening light trace, like the curve on the app icon. -->
+  <path d="M-8 335 C101 301 171 306 269 318 S440 335 531 295 Q576 275 628 268
+           C561 276 525 316 454 333 S309 338 240 324 S95 299 -8 336Z" transform="translate(0 -28)" fill="url(#trace)"/>
+
+  <!-- Finder supplies the icons and filenames; keep the space below each icon for its label. -->
+  <g fill="url(#well)" stroke="url(#rim)">
+    <rect x="77.5" y="86" width="155" height="148" rx="28"/>
+    <rect x="387.5" y="86" width="155" height="148" rx="28"/>
+  </g>
+  <path d="M286 148h48m-14-14 14 14-14 14" fill="none" stroke="#c3edf5"
+        stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

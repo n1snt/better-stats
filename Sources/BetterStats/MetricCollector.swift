@@ -81,7 +81,7 @@ actor MetricCollector {
         if !sensorsEnabled { sensors = nil }
     }
 
-    func cpuDetails(sharedTemperature: SensorReading?) -> [PopupRow] {
+    func cpuDetails(sharedTemperature: SensorReading?) -> CPUDetails {
         let temperature: Double?
         if let sharedTemperature {
             temperature = sharedTemperature.value
@@ -94,7 +94,6 @@ actor MetricCollector {
                 temperature = nil
             }
         }
-        var rows = [PopupRow("Temperature", temperature.map { "\(Int($0.rounded()))°C" })]
         #if arch(arm64)
         let mhz: Double?
         do {
@@ -104,14 +103,10 @@ actor MetricCollector {
         } catch {
             mhz = nil
         }
-        rows.append(PopupRow("Frequency", mhz.map { "\(Int($0.rounded())) MHz" }))
+        return CPUDetails(temperatureCelsius: temperature, frequencyMHz: mhz, limits: nil)
         #else
-        if let limits = CPUPowerLimits.read() {
-            rows.append(PopupRow("Scheduler limit", limits.schedulerPercent.map { "\($0)%" }))
-            rows.append(PopupRow("Speed limit", limits.speedPercent.map { "\($0)%" }))
-        }
+        return CPUDetails(temperatureCelsius: temperature, frequencyMHz: nil, limits: CPUPowerLimits.read())
         #endif
-        return rows
     }
 
     func sensorInventory(selected: String) throws -> [SensorReading] {

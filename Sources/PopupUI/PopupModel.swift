@@ -1,9 +1,11 @@
 /// A presentation snapshot. The sampling layer owns history; opening a popup never takes a sample.
 public struct PopupModel: Equatable, Sendable {
     public let sections: [PopupSection]
+    public let summary: PopupSummary?
 
-    public init(sections: [PopupSection]) {
+    public init(sections: [PopupSection], summary: PopupSummary? = nil) {
         self.sections = sections
+        self.summary = summary
     }
 }
 
@@ -22,10 +24,12 @@ public struct PopupSection: Equatable, Sendable {
 public struct PopupRow: Equatable, Sendable {
     public let label: String
     public let value: String?
+    public let processID: Int32?
 
-    public init(_ label: String, _ value: String?) {
+    public init(_ label: String, _ value: String?, processID: Int32? = nil) {
         self.label = label
         self.value = value
+        self.processID = processID
     }
 }
 
@@ -33,6 +37,13 @@ public struct PopupChart: Equatable, Sendable {
     public let samples: [Double?]
     public let capacity: Int
     public let unit: String
+
+    var plotRange: ClosedRange<Double>? {
+        if unit == "%" { return 0...100 }
+        let values = samples.compactMap { $0 }
+        guard let low = values.min(), let high = values.max() else { return nil }
+        return min(0, low)...max(0, high)
+    }
 
     /// Samples are ordered oldest to newest. Nil and non-finite readings leave a gap.
     public init(samples: [Double?], capacity: Int = 180, unit: String = "") {

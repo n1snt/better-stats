@@ -26,9 +26,11 @@ public enum MenuBarStyle: String, Sendable {
     case mini, speed, stack = "sensors", lineChart = "line_chart", label, icon
 }
 
+public enum WidgetPressure: Sendable { case normal, warning, critical }
+
 public enum WidgetMeasurement: Equatable, Sendable {
     /// CPU and RAM usage are fractions of total, not percentages.
-    case cpu(usage: Double), ram(usage: Double)
+    case cpu(usage: Double), ram(usage: Double, pressure: WidgetPressure? = nil)
     case network(uploadBytesPerSecond: Double, downloadBytesPerSecond: Double)
     case sensors(selected: String?, stack: [String])
 

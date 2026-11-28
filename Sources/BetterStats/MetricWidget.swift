@@ -28,7 +28,14 @@ struct MetricWidget {
         let measurement: WidgetMeasurement?
         switch reading {
         case let .cpu(value): measurement = .cpu(usage: value.totalUsage)
-        case let .ram(value): measurement = .ram(usage: value.usage)
+        case let .ram(value):
+            let pressure: WidgetPressure? = switch value.pressure {
+            case .normal: .normal
+            case .warning: .warning
+            case .critical: .critical
+            case nil: nil
+            }
+            measurement = .ram(usage: value.usage, pressure: pressure)
         case let .network(value):
             measurement = .network(uploadBytesPerSecond: value.sentBytesPerSecond,
                                    downloadBytesPerSecond: value.receivedBytesPerSecond)

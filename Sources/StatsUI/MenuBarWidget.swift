@@ -4,24 +4,26 @@ import AppKit
 @MainActor public final class MenuBarWidget: NSView {
     public let module: WidgetModule
     public private(set) var style: MenuBarStyle
-
-    private enum Display: Equatable {
-        case mini(String), speed(String, Bool, String, Bool), stack([String]), line, label, icon
-    }
+    public private(set) var color: WidgetColor = .automatic
 
     private var measurement: WidgetMeasurement?
-    private var display: Display = .mini("—")
+    private var face: WidgetFace = .mini("—")
+    private var foreground = NSColor.labelColor
+    private var width: CGFloat = 0
     private lazy var chart = HistoryChartView()
-    private lazy var symbol: NSImage? = {
+    private lazy var icon: NSImageView = {
         let image = NSImage(systemSymbolName: module.symbol, accessibilityDescription: nil)
-        // Stats specifies alternate symbols for older macOS releases on these two modules.
         let alternate: String? = switch module {
         case .cpu: "cpu"
         case .sensors: "thermometer.sun"
         case .ram, .network: nil
         }
-        let resolved = image ?? alternate.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-        return resolved?.withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
+        let view = NSImageView()
+        view.image = image ?? alternate.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        view.symbolConfiguration = .init(pointSize: 14, weight: .regular)
+        view.imageScaling = .scaleNone
+        view.setAccessibilityElement(false)
+        return view
     }()
 
     public init(module: WidgetModule, style: MenuBarStyle? = nil) {
@@ -48,53 +50,59 @@ import AppKit
         return true
     }
 
+    /// Applies immediately without sampling or resetting chart history.
+    @discardableResult public func setColor(_ color: WidgetColor) -> Bool {
+        guard color != self.color, WidgetColor.options(for: module).contains(color) else { return false }
+        self.color = color
+        _ = present()
+        return true
+    }
+
     /// A failed read is nil (not zero). Returns true only if the visible widget changed.
     @discardableResult public func update(_ sample: WidgetMeasurement?) -> Bool {
         guard sample == nil || sample?.module == module else { return false }
         if style != .lineChart, sample == measurement { return false }
         measurement = sample
-        if style == .lineChart {
-            guard chart.append(usage) else { return false }
-            setAccessibilityValue(chart.displayText)
-            return true
-        }
-        let next = presentation()
-        guard next != display else { return false }
-        apply(next)
-        return true
+        if (style == .icon || style == .label), color != .utilization && color != .pressure { return false }
+        let plotChanged = style == .lineChart && chart.append(usage)
+        if plotChanged { setAccessibilityValue(spokenValue) }
+        return present() || plotChanged
     }
 
     private func applyStyle() {
+        if face == .line { chart.removeFromSuperview() }
+        if face == .icon { icon.removeFromSuperview() }
         if style == .lineChart {
-            chart.frame = bounds
-            chart.autoresizingMask = [.width, .height]
-            addSubview(chart)
             chart.reset()
-            if let usage { chart.append(usage) }
-        } else if display == .line {
-            chart.removeFromSuperview()
+            chart.append(usage)
+            addSubview(chart)
+        } else if style == .icon {
+            addSubview(icon)
         }
-        apply(presentation())
+        _ = present(force: true)
     }
 
     private var usage: Double? {
         switch measurement {
-        case .cpu(let value), .ram(let value): (0...1).contains(value) ? value : nil
+        case .cpu(let value), .ram(let value, _): (0...1).contains(value) ? value : nil
         default: nil
         }
     }
 
-    private func presentation() -> Display {
+    private func presentation(tint: NSColor) -> WidgetFace {
         switch style {
         case .mini:
             if case .sensors(let selected, _) = measurement { return .mini(selected ?? "—") }
             return .mini(usage.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
         case .speed:
-            guard case .network(let up, let down) = measurement else { return .speed("—", false, "—", false) }
-            return .speed(Self.speed(up), up.isFinite && up >= 1024,
-                          Self.speed(down), down.isFinite && down >= 1024)
+            guard case .network(let up, let down) = measurement else { return .speed("—", .labelColor, "—", .labelColor) }
+            func arrowColor(_ value: Double, _ automatic: NSColor) -> NSColor {
+                guard value.isFinite && value >= 1024 else { return .labelColor }
+                return color == .automatic ? automatic : tint
+            }
+            return .speed(Self.speed(up), arrowColor(up, .systemRed), Self.speed(down), arrowColor(down, .systemBlue))
         case .stack:
-            guard case .sensors(_, let values) = measurement else { return .stack(["—"]) }
+            guard case .sensors(_, let values) = measurement, !values.isEmpty else { return .stack(["—"]) }
             return .stack(values)
         case .lineChart: return .line
         case .label: return .label
@@ -114,15 +122,42 @@ import AppKit
         }
     }
 
-    private func apply(_ next: Display) {
-        display = next
-        setAccessibilityValue(displayText)
-        invalidateIntrinsicContentSize()
+    private func present(force: Bool = false) -> Bool {
+        var pressure: WidgetPressure?
+        if case .ram(_, let level) = measurement { pressure = level }
+        let tint = color.foreground(for: style, usage: usage, pressure: pressure)
+        let next = presentation(tint: tint)
+        let faceChanged = next != face
+        guard force || faceChanged || tint != foreground else { return false }
+        face = next
+        foreground = tint
+        if force || faceChanged {
+            let nextWidth = face.width(module: module, iconWidth: iconWidth)
+            if nextWidth != width {
+                width = nextWidth
+                invalidateIntrinsicContentSize()
+            }
+        }
+        setAccessibilityValue(spokenValue)
+        switch face {
+        case .line:
+            chart.boxColor = color == .utilization ? .textBackgroundColor : .labelColor
+            chart.strokeColor = tint
+        case .icon: icon.contentTintColor = tint
+        default: break
+        }
+        if force { needsLayout = true }
         needsDisplay = true
+        return true
+    }
+
+    private var iconWidth: CGFloat {
+        guard style == .icon else { return 0 }
+        return ceil(icon.intrinsicContentSize.width > 0 ? icon.intrinsicContentSize.width : 16)
     }
 
     public var displayText: String {
-        switch display {
+        switch face {
         case .mini(let value): value
         case .speed(let up, _, let down, _): "Upload \(up), download \(down)"
         case .stack(let values): values.joined(separator: ", ")
@@ -131,76 +166,28 @@ import AppKit
         }
     }
 
-    public override var intrinsicContentSize: NSSize {
-        let width: CGFloat
-        switch display {
-        case .mini(let value): width = max(31, Self.width(value, at: 12) + 2)
-        case .speed: width = 55
-        case .stack(let values): width = stackColumns(values, draw: false)
-        case .line: width = 32
-        case .label: width = 8
-        case .icon: width = ceil(symbol?.size.width ?? 16) + 2
+    public var spokenValue: String {
+        let text = displayText
+        let spoken = text == "—" ? "Unavailable" : text
+        guard color == .pressure, case let .ram(_, pressure?) = measurement else { return spoken }
+        let level: String = switch pressure {
+        case .normal: "normal"
+        case .warning: "warning"
+        case .critical: "critical"
         }
-        return NSSize(width: width, height: 22)
+        return "\(spoken), memory pressure \(level)"
     }
 
-    private static func width(_ text: String, at size: CGFloat) -> CGFloat {
-        ceil((text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size)]).width)
-    }
+    public override var intrinsicContentSize: NSSize { NSSize(width: width, height: 22) }
 
-    private func text(_ value: String, _ size: CGFloat, _ weight: NSFont.Weight,
-                      x: CGFloat, centerY: CGFloat, rightAligned: Bool = false) {
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size, weight: weight),
-                                                       .foregroundColor: NSColor.labelColor]
-        let string = value as NSString
-        let size = string.size(withAttributes: attrs)
-        string.draw(at: CGPoint(x: rightAligned ? x - size.width : x, y: centerY - size.height / 2), withAttributes: attrs)
+    public override func layout() {
+        super.layout()
+        if face == .line { chart.frame = bounds.insetBy(dx: WidgetFace.inset, dy: 0) }
+        if face == .icon { icon.frame = bounds }
     }
 
     public override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        let y = bounds.midY
-        switch display {
-        case .mini(let value):
-            text(module == .sensors ? "Sensor" : module.rawValue, 7, .light, x: 1, centerY: y + 5.5)
-            text(value, 12, .regular, x: 1, centerY: y - 3.5)
-        case .speed(let up, let sending, let down, let receiving):
-            for (value, cy, color) in [(up, y + 4.5, sending ? NSColor.systemRed : .labelColor),
-                                       (down, y - 4.5, receiving ? NSColor.systemBlue : .labelColor)] {
-                color.setFill()
-                NSBezierPath(ovalIn: NSRect(x: 0, y: cy - 3, width: 6, height: 6)).fill()
-                text(value, 9, .light, x: bounds.maxX - 1, centerY: cy, rightAligned: true)
-            }
-        case .stack(let values):
-            _ = stackColumns(values, draw: true)
-        case .icon:
-            if let symbol {
-                symbol.draw(at: NSPoint(x: (bounds.width - symbol.size.width) / 2, y: y - symbol.size.height / 2),
-                            from: .zero, operation: .sourceOver, fraction: 1)
-            }
-        case .label:
-            for (i, letter) in module.rawValue.uppercased().prefix(3).enumerated() {
-                text(String(letter), 7, .regular, x: 1, centerY: y + CGFloat(1 - i) * 6)
-            }
-        case .line: break // chart subview
-        }
-    }
-
-    private func stackColumns(_ values: [String], draw: Bool) -> CGFloat {
-        guard !values.isEmpty else { return 0 }
-        var x: CGFloat = 2
-        for i in stride(from: 0, to: values.count, by: 2) {
-            if i + 1 < values.count {
-                if draw {
-                    text(values[i], 10, .light, x: x, centerY: bounds.midY + 5)
-                    text(values[i+1], 10, .light, x: x, centerY: bounds.midY - 5)
-                }
-                x += max(20, Self.width(values[i], at: 10), Self.width(values[i+1], at: 10)) + 2
-            } else {
-                if draw { text(values[i], 13, .regular, x: x, centerY: bounds.midY) }
-                x += Self.width(values[i], at: 13) + 2
-            }
-        }
-        return x
+        face.draw(module: module, in: bounds, tint: foreground)
     }
 }

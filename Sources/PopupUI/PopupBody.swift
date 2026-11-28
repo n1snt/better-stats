@@ -2,83 +2,84 @@ import AppKit
 
 @MainActor
 final class PopupBody: NSView {
-    static let width: CGFloat = 264
+    static let width: CGFloat = 280
+    static let gutter: CGFloat = 8
     override var isFlipped: Bool { true }
 
     private struct Section {
-        let title: NSTextField
+        let heading: PopupSectionHeading
         let chart: HistoryView?
-        let rows: [(NSTextField, NSTextField)]
+        let rows: [PopupValueRow]
     }
     private var sections: [Section] = []
+    private var summaryView: PopupSummaryView?
+    private var processIcons: [Int32: NSImage?] = [:]
+    var loadIcon: (Int32) -> NSImage? = { NSRunningApplication(processIdentifier: $0)?.icon }
 
     /// Reuse controls for changing values and labels, including reordered process lists.
     func update(_ model: PopupModel) {
-        if sections.count != model.sections.count || zip(sections, model.sections).contains(where: {
+        var identitiesChanged = false
+        let sectionsChanged = sections.count != model.sections.count || zip(sections, model.sections).contains {
             $0.rows.count != $1.rows.count || ($0.chart == nil) != ($1.chart == nil)
-        }) {
-            rebuild(model)
         }
+        if sectionsChanged || (summaryView == nil) != (model.summary == nil) {
+            rebuild(model)
+            identitiesChanged = !processIcons.isEmpty
+        }
+        if let summary = model.summary { summaryView?.update(summary) }
         for (section, data) in zip(sections, model.sections) {
-            if section.title.stringValue != data.title { section.title.stringValue = data.title }
+            section.heading.update(data.title)
             if let chart = data.chart { section.chart?.update(chart, title: data.title) }
-            for ((label, value), row) in zip(section.rows, data.rows) {
-                if label.stringValue != row.label { label.stringValue = row.label }
-                let text = row.value ?? "—"
-                if value.stringValue != text { value.stringValue = text }
-                if value.accessibilityLabel() != row.label { value.setAccessibilityLabel(row.label) }
+            for (view, row) in zip(section.rows, data.rows) {
+                if view.processID != row.processID { identitiesChanged = true }
+                view.update(row)
             }
+        }
+        if identitiesChanged {
+            var current: [Int32: NSImage?] = [:]
+            for section in sections {
+                for row in section.rows {
+                    guard let id = row.processID else { continue }
+                    let icon = current[id] ?? processIcons[id] ?? loadIcon(id)
+                    current.updateValue(icon, forKey: id) // Cache missing daemon icons too.
+                    row.setIcon(icon)
+                }
+            }
+            processIcons = current
         }
     }
 
     private func rebuild(_ model: PopupModel) {
         subviews.forEach { $0.removeFromSuperview() }
+        if frame.width == 0 { setFrameSize(NSSize(width: Self.width, height: 0)) }
         var y: CGFloat = 0
-        func place(_ view: NSView, height: CGFloat) {
-            view.frame = NSRect(x: 0, y: y, width: Self.width, height: height)
+        func place(_ view: NSView, height: CGFloat, inset: CGFloat = 0) {
+            let x = Self.gutter + inset
+            view.translatesAutoresizingMaskIntoConstraints = true
+            view.frame = NSRect(x: x, y: y, width: frame.width - 2 * x, height: height)
+            view.autoresizingMask = [.width]
             addSubview(view)
             y += height
         }
+        summaryView = model.summary.map { _ in summaryView ?? PopupSummaryView(frame: .zero) }
+        if let summaryView { place(summaryView, height: 90) }
         sections = model.sections.map { data in
-            let title = NSTextField(labelWithString: data.title)
-            title.font = .systemFont(ofSize: 11)
-            title.textColor = .secondaryLabelColor
-            title.setContentHuggingPriority(.required, for: .horizontal)
-            let left = NSBox(), right = NSBox()
-            for line in [left, right] { line.boxType = .separator }
-            let header = NSStackView(views: [left, title, right])
-            header.spacing = 8
-            left.widthAnchor.constraint(equalTo: right.widthAnchor).isActive = true
-            place(header, height: 30)
+            let heading = PopupSectionHeading()
+            place(heading, height: 30)
 
             let chart = data.chart.map { _ in HistoryView() }
-            if let chart { place(chart, height: 70) }
-            let rows = data.rows.map { row in
-                let label = NSTextField(labelWithString: row.label)
-                label.font = .systemFont(ofSize: 12)
-                label.textColor = .secondaryLabelColor
-                let value = PopupValueField(labelWithString: "")
-                value.font = .systemFont(ofSize: 13, weight: .medium)
-                value.alignment = userInterfaceLayoutDirection == .rightToLeft ? .left : .right
-                value.isSelectable = true
-                label.lineBreakMode = .byTruncatingTail
-                value.lineBreakMode = .byTruncatingMiddle
-                let pair = NSStackView(views: [label, value])
-                pair.spacing = 4
-                label.setContentHuggingPriority(.defaultLow, for: .horizontal)
-                value.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-                label.widthAnchor.constraint(greaterThanOrEqualToConstant: 64).isActive = true
-                place(pair, height: 22)
-                return (label, value)
+            if let chart {
+                y += 2
+                place(chart, height: 70, inset: 1)
+                y += 2
             }
-            return Section(title: title, chart: chart, rows: rows)
+            let rows = data.rows.map { _ in
+                let row = PopupValueRow()
+                place(row, height: 22, inset: 4)
+                return row
+            }
+            return Section(heading: heading, chart: chart, rows: rows)
         }
-        setFrameSize(NSSize(width: Self.width, height: y))
-    }
-}
-
-private final class PopupValueField: NSTextField {
-    override func accessibilityValue() -> String? {
-        stringValue == "—" ? "Unavailable" : stringValue
+        setFrameSize(NSSize(width: frame.width, height: y))
     }
 }

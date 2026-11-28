@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+
+version=${1#v}
+if [[ ! $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+    echo "Expected a version tag such as v1.0.1 or 1.0.1" >&2
+    exit 1
+fi
+
+mkdir -p .build/releases
+stage=$(mktemp -d "$PWD/.build/releases/stage.XXXXXX")
+mount="$stage/mounted"
+attached=false
+cleanup() {
+    if [[ $attached == true ]]; then
+        hdiutil detach "$mount" || return 1
+    fi
+    rm -rf "$stage"
+}
+trap cleanup EXIT
+mkdir "$mount"
+app="$stage/Better Stats.app"
+RELEASE_VERSION="$version" make app APP="$app" \
+    APP_BUILD_FLAGS='--arch arm64 --arch x86_64'
+
+dmg="Better-Stats-$version-universal.dmg"
+python3 -m venv "$stage/tools"
+"$stage/tools/bin/python" -m pip --disable-pip-version-check install \
+    --only-binary=:all: --require-hashes -r scripts/dmg-requirements.txt
+# Finder uses one logical canvas; dmgbuild combines the two resolutions into a TIFF.
+sips -s format png Resources/Installer/background.svg --out "$stage/background@2x.png"
+sips -Z 620 "$stage/background@2x.png" --out "$stage/background.png"
+"$stage/tools/bin/dmgbuild" -s scripts/dmg-layout.py -D "app=$app" \
+    -D "background=$stage/background.png" "Better Stats" "$stage/$dmg"
+hdiutil verify "$stage/$dmg"
+hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$stage/$dmg"
+attached=true
+bundle="$mount/Better Stats.app"
+test "$(readlink "$mount/Applications")" = /Applications
+test -s "$mount/.DS_Store"
+test -s "$mount/.background.tiff"
+codesign --verify --strict --all-architectures "$bundle"
+for key in CFBundleVersion CFBundleShortVersionString; do
+    test "$(plutil -extract "$key" raw "$bundle/Contents/Info.plist")" = "$version"
+done
+for arch in arm64 x86_64; do
+    xcrun vtool -arch "$arch" -show-build "$bundle/Contents/MacOS/BetterStats" |
+        grep -Eq '^[[:space:]]*minos 12\.0$'
+done
+hdiutil detach "$mount"
+attached=false
+mv "$stage/$dmg" ".build/releases/$dmg"
+echo ".build/releases/$dmg"

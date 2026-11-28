@@ -19,6 +19,14 @@ final class ModulePopups {
     private var visibleSections: [Metric: [PopupSection]] = [:]
     private var processes: [Metric: [PopupRow]] = [:]
     private var extras: [Metric: [PopupRow]] = [:]
+    private var summaries: [Metric: PopupSummary] = [:]
+    private lazy var uptimeFormatter: DateComponentsFormatter = {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = [.day, .hour, .minute]
+        formatter.maximumUnitCount = 2
+        formatter.unitsStyle = .abbreviated
+        return formatter
+    }()
 
     init(settings: @escaping (Metric) -> Void,
          visibilityChanged: @escaping (Metric, Bool) -> Void = { _, _ in }) {
@@ -31,13 +39,14 @@ final class ModulePopups {
     func toggle(_ metric: Metric, at button: NSStatusBarButton, reading: MetricReading?) {
         if let controller = controllers[metric], controller.isVisible { controller.close(); return }
         let controller = PopupController(title: metric.rawValue, onSettings: { [weak self] in self?.settings(metric) },
-                                         onQuit: { NSApp.terminate(nil) }, onVisibilityChanged: { [weak self] shown in
+                                         onVisibilityChanged: { [weak self] shown in
             guard let self else { return }
             if !shown {
                 controllers.removeValue(forKey: metric)
                 visibleSections.removeValue(forKey: metric)
                 processes.removeValue(forKey: metric)
                 extras.removeValue(forKey: metric)
+                summaries.removeValue(forKey: metric)
             }
             visibilityChanged(metric, shown)
         })
@@ -56,9 +65,9 @@ final class ModulePopups {
         active = enabled
     }
 
-    func update(_ reading: MetricReading) {
+    func update(_ reading: MetricReading, details: CPUDetails? = nil) {
         histories[reading.metric]?.record(reading)
-        render(reading, for: reading.metric)
+        render(reading, for: reading.metric, details: details)
     }
 
     func setProcesses(_ rows: [PopupRow], for metric: Metric) {
@@ -73,14 +82,23 @@ final class ModulePopups {
         present(metric)
     }
 
-    private func render(_ reading: MetricReading?, for metric: Metric) {
+    private func render(_ reading: MetricReading?, for metric: Metric, details: CPUDetails? = nil) {
         guard isVisible(metric), let history = histories[metric], let units else { return }
         switch metric {
         case .cpu:
             let sample: CPUSample? = if case let .cpu(value) = reading { value } else { nil }
+            let uptime = uptimeFormatter.string(from: ProcessInfo.processInfo.systemUptime)
+            summaries[metric] = cpuSummary(sample, details: details, units: units, uptime: uptime)
+            if let limits = details?.limits {
+                extras[.cpu] = [PopupRow("Scheduler limit", limits.schedulerPercent.map { "\($0)%" }),
+                                PopupRow("Speed limit", limits.speedPercent.map { "\($0)%" })]
+            } else {
+                extras[.cpu] = nil
+            }
             visibleSections[metric] = cpuSections(sample, history: history, units: units)
         case .ram:
             let sample: RAMSample? = if case let .ram(value) = reading { value } else { nil }
+            summaries[metric] = ramSummary(sample)
             visibleSections[metric] = ramSections(sample, history: history)
         case .network:
             let sample: NetworkSample? = if case let .network(value) = reading { value } else { nil }
@@ -106,6 +124,6 @@ final class ModulePopups {
         if let rows = processes[metric], !rows.isEmpty {
             sections.append(PopupSection(title: "Top processes", rows: rows))
         }
-        controllers[metric]?.update(PopupModel(sections: sections))
+        controllers[metric]?.update(PopupModel(sections: sections, summary: summaries[metric]))
     }
 }

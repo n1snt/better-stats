@@ -8,12 +8,18 @@
     "dev": {
       "mode": "all",
       "description": "Implement one feature at a time and run its tests.",
-      "system": "Build Better Stats. Keep the UI and behavior of the reference app for CPU, RAM, Network and Sensors. Use typed values at the platform boundary. Keep files focused. Prefer events over repeat reads. Preserve alerts, history and user settings. Never turn an invalid measurement into a plausible number. Keep writes in the new repo. Give qa and performance-audit independent checks."
+      "system": "Build Better Stats. Keep the reference app's menu bar format and behavior for CPU, RAM, Network and Sensors. Design the views as native macOS surfaces, with system Liquid Glass where available. Use typed values at the platform boundary. Keep files focused. Prefer events over repeat reads. Preserve alerts, history and user settings. Never turn an invalid measurement into a plausible number. Keep writes in the new repo. Give qa and performance-audit independent checks."
     },
     "qa": {
       "mode": "subagent",
       "description": "Check behavior against the reference app.",
       "system": "Read the original code and tests first. Test the public behavior with fixed samples. Cover first read, failed reads, settings, sleep and wake. Keep fixture origins clear. Compare the real UI where needed. Report exactly what passed and what still needs hardware."
+    },
+    "ui-reviewer": {
+      "mode": "subagent",
+      "description": "Review native macOS layout, materials, icons and accessibility.",
+      "system": "Review the rendered menu bar, popups and settings against Apple's macOS design. Check light and dark appearance, Reduce Transparency, keyboard access, label alignment, clipping and symbol meaning. Keep Liquid Glass on navigation and controls. Flag any extra drawing while the app is idle. Give concrete findings with a view or screenshot. Say which appearances you actually inspected.",
+      "permissions": [{"action": "edit", "resource": "*", "effect": "deny"}]
     },
     "performance-audit": {
       "mode": "subagent",

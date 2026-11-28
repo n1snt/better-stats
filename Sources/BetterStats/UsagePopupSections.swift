@@ -10,7 +10,6 @@ private func percent(_ fraction: Double?) -> String? {
 
 func cpuSections(_ sample: CPUSample?, history: PopupHistory, units: PopupUnits) -> [PopupSection] {
     var sections = [
-        PopupSection(title: "CPU usage", rows: [PopupRow("Usage", percent(sample?.totalUsage))]),
         PopupSection(title: "Usage history", chart: history.chart(unit: "%"))
     ]
     var details = [PopupRow("System", percent(sample?.systemLoad)), PopupRow("User", percent(sample?.userLoad)),
@@ -44,11 +43,9 @@ func ramSections(_ sample: RAMSample?, history: PopupHistory) -> [PopupSection] 
     case nil: nil
     }
     return [
-        PopupSection(title: "Memory", rows: [PopupRow("Usage", percent(sample?.usage)),
-                                             PopupRow("Memory pressure", pressure),
-                                             PopupRow("Pressure percentage", sample?.pressurePercentage.map { "\($0)%" })]),
         PopupSection(title: "Usage history", chart: history.chart(unit: "%")),
         PopupSection(title: "Details", rows: [
+            PopupRow("Memory pressure", pressure),
             bytes("Used", sample?.used), bytes("App", sample?.app), bytes("Wired", sample?.wired),
             bytes("Compressed", sample?.compressed), bytes("Free", sample?.free), bytes("Total", sample?.total),
             bytes("Active", sample?.active), bytes("Inactive", sample?.inactive), bytes("Cached", sample?.cache)

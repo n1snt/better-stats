@@ -1,6 +1,8 @@
 # Testing
 
-`make test` passed **50 XCTest cases and 6 Swift Testing cases** on an M1 Pro. `make app` built `.build/Better Stats.app` and verified its local signature. These tests check behavior. The [visual comparison with Stats](feature-parity.md) is still open.
+With Xcode 26 or later, run `make test` to run the suite and `make app` to build the Release app. To test before every commit in a fresh clone, run `git config --local core.hooksPath .githooks`.
+
+The pre-commit hook ran `make test`: **60 XCTest cases and 16 Swift Testing cases** passed on an M1 Pro. `make app` built `.build/Better Stats.app` and verified its local signature. The release links against the installed macOS SDK and keeps macOS 12 as its minimum.
 
 | Passing coverage | What it establishes |
 |---|---|
@@ -13,6 +15,6 @@
 
 ## Still to verify
 
-- Compare both real apps on the same Mac, appearance, scale, enabled modules, styles and intervals. Capture each menu item, popup and settings pane with normal, missing and long values. Separately exercise click/pin, keyboard and VoiceOver, settings persistence, pause, sleep/wake and actual notification permission/delivery ([app lifecycle](../Sources/BetterStats/AppDelegate.swift), [delivery](../Sources/AlertFeature/UserAlertDelivery.swift)). **No visual match has been established.**
+- Check the native UI live in light and dark appearance, with and without Reduce Transparency. Offscreen checks cover alignment, missing and long values, and accessibility labels. They can't show how glass looks against a real desktop. Test actual VoiceOver, sleep/wake and notification delivery separately ([app lifecycle](../Sources/BetterStats/AppDelegate.swift), [delivery](../Sources/AlertFeature/UserAlertDelivery.swift)).
 - Compare [frequency/limits and temperature](../Sources/BetterStats/MetricCollector.swift) on Intel and multiple Apple silicon models; verify [sensor channels](../Sources/SensorsFeature/SensorsReader.swift) on fanless and fan-equipped machines. Check [interface selection](../Sources/NetworkFeature/NetworkReader.swift) across Wi-Fi/Ethernet/VPN handoff and disconnect/reconnect. Synthetic channels and loopback do not establish those results.
 - Use isolated preferences and sanitized captures; record machine, OS, units, timestamps and fixture origin. Never install a helper or change fan speeds for comparison. On a failed read, expect missing data, not Stats’ occasional [network zero](../../stats/Modules/Net/readers.swift#L282-L354) or [substituted temperature](../../stats/Modules/Sensors/readers.swift#L161-L175).

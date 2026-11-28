@@ -2,18 +2,20 @@ import AppKit
 
 @MainActor
 final class PopupHeader: NSView {
+    static let height: CGFloat = 42
     let activity = NSButton(), pin = NSButton()
     private let title = NSTextField(labelWithString: "")
     var pinBeforeDragging: (() -> Void)?
     private var dragStart: NSEvent?
 
     init(title: String, target: PopupController, width: CGFloat) {
-        super.init(frame: NSRect(x: 0, y: 0, width: width, height: 42))
-        let settings = NSButton(), quit = NSButton()
+        super.init(frame: NSRect(x: 0, y: 0, width: width, height: Self.height))
+        let settings = NSButton()
         func button(_ button: NSButton, x: CGFloat, symbol: String, label: String, action: Selector) {
-            button.frame = NSRect(x: x, y: 6, width: 28, height: 30)
+            button.frame = NSRect(x: x, y: 0, width: 32, height: Self.height)
             button.isBordered = false
             button.contentTintColor = .secondaryLabelColor
+            button.symbolConfiguration = .init(pointSize: 14, weight: .regular)
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
             button.imagePosition = .imageOnly
             button.toolTip = label
@@ -23,13 +25,18 @@ final class PopupHeader: NSView {
             addSubview(button)
         }
         button(activity, x: 4, symbol: "chart.bar.fill", label: "Open Activity Monitor", action: #selector(PopupController.activityOrClose))
-        button(pin, x: 32, symbol: "pin", label: "Pin popup", action: #selector(PopupController.togglePin))
-        button(settings, x: width - 60, symbol: "command", label: "Open settings", action: #selector(PopupController.openSettings))
-        button(quit, x: width - 32, symbol: "power", label: "Quit Better Stats", action: #selector(PopupController.quitApp))
+        button(pin, x: activity.frame.maxX, symbol: "pin", label: "Pin popup", action: #selector(PopupController.togglePin))
+        button(settings, x: width - 36, symbol: "gearshape", label: "Open settings", action: #selector(PopupController.openSettings))
+        settings.autoresizingMask = [.minXMargin]
         self.title.stringValue = title
         self.title.font = .systemFont(ofSize: 16)
         self.title.alignment = .center
-        self.title.frame = NSRect(x: 60, y: 10, width: width - 120, height: 22)
+        self.title.lineBreakMode = .byTruncatingTail
+        self.title.maximumNumberOfLines = 1
+        let titleHeight = ceil(self.title.intrinsicContentSize.height)
+        self.title.frame = NSRect(x: pin.frame.maxX + 4, y: floor((Self.height - titleHeight) / 2),
+                                  width: max(0, settings.frame.minX - pin.frame.maxX - 8), height: titleHeight)
+        self.title.autoresizingMask = [.width]
         addSubview(self.title)
     }
 

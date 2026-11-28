@@ -11,6 +11,10 @@ extension AppDelegate {
         })
     }
 
+    var widgetColors: [Metric: WidgetColor] {
+        Dictionary(uniqueKeysWithValues: Metric.allCases.map { ($0, WidgetColor.saved(for: $0.widgetModule)) })
+    }
+
     var settingsModel: SettingsModel {
         SettingsModel(
             enabled: Set(Metric.allCases.filter { preferences.isEnabled($0) }),
@@ -24,7 +28,8 @@ extension AppDelegate {
             combinedRAMProcesses: preferences.combinedRAMProcesses,
             networkInterfaces: interfaces,
             selectedInterface: preferences.selectedInterface,
-            processIntervals: [.cpu: preferences.processInterval(for: .cpu), .ram: preferences.processInterval(for: .ram)]
+            processIntervals: [.cpu: preferences.processInterval(for: .cpu), .ram: preferences.processInterval(for: .ram)],
+            colors: widgetColors
         )
     }
 
@@ -46,6 +51,11 @@ extension AppDelegate {
         case let .selectSensor(key): preferences.selectedSensor = key
         case let .setAlertThreshold(metric, percent): alerts.set(metric, percent: percent)
         case let .setStyle(metric, style): UserDefaults.standard.set(style.rawValue, forKey: "\(metric.rawValue)_widget")
+        case let .setColor(metric, color):
+            color.save(for: metric.widgetModule)
+            statusItems.setColor(color, for: metric)
+            settings?.update(settingsModel)
+            return
         case let .setProcessLimit(metric, count):
             preferences.setProcessLimit(count, for: metric)
             if count == 0 { popups.setProcesses([], for: metric) }

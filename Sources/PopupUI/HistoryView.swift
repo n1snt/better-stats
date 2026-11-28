@@ -22,10 +22,9 @@ final class HistoryView: NSView {
         NSColor.lightGray.withAlphaComponent(0.1).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
         guard let chart, area.width > 0, area.height > 0 else { return }
-        let values = chart.samples.compactMap { $0 }
-        guard let low = values.min(), let high = values.max() else { return }
-        let bottom = min(0, low)
-        let top = max(0, high)
+        guard let range = chart.plotRange else { return }
+        let bottom = range.lowerBound
+        let top = range.upperBound
         // Scale first so even two opposite finite extremes have a finite span.
         let scale = max(abs(bottom), abs(top))
         let step = area.width / CGFloat(max(1, chart.capacity - 1))

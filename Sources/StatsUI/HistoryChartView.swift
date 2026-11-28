@@ -5,6 +5,12 @@ import AppKit
 @MainActor public final class HistoryChartView: NSView {
     public let capacity: Int
     private var points: [Double?]
+    var strokeColor = NSColor.controlAccentColor {
+        didSet { if oldValue != strokeColor { needsDisplay = true } }
+    }
+    var boxColor = NSColor.labelColor {
+        didSet { if oldValue != boxColor { needsDisplay = true } }
+    }
 
     public init(capacity: Int = 60) {
         self.capacity = min(1024, max(1, capacity))
@@ -49,9 +55,9 @@ import AppKit
         super.draw(dirtyRect)
         let box = bounds.insetBy(dx: 0, dy: 2)
         guard box.width > 2, box.height > 2 else { return }
-        NSColor.labelColor.setFill()
+        boxColor.setFill()
         NSBezierPath(roundedRect: box, xRadius: 2, yRadius: 2).fill()
-        NSColor.controlAccentColor.set()
+        strokeColor.set()
         let plot = box.insetBy(dx: 1, dy: 1)
         let line = NSBezierPath()
         var connected = false

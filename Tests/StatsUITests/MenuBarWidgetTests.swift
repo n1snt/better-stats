@@ -21,6 +21,17 @@ final class MenuBarWidgetTests: XCTestCase {
         XCTAssertEqual(ram.displayText, "58%")
     }
 
+    @MainActor func testPressureColorIsAlsoSpoken() {
+        let ram = MenuBarWidget(module: .ram)
+        ram.update(.ram(usage: 0.58, pressure: .warning))
+        ram.setColor(.pressure)
+        XCTAssertEqual(ram.spokenValue, "58%, memory pressure warning")
+        ram.update(.ram(usage: 0.58, pressure: .critical))
+        XCTAssertEqual(ram.spokenValue, "58%, memory pressure critical")
+        ram.setColor(.automatic)
+        XCTAssertEqual(ram.spokenValue, "58%")
+    }
+
     // Synthetic tick sequence: user only sees whole percentages. Missing is not zero.
     @MainActor func testFailureAndRecovery() {
         let widget = MenuBarWidget(module: .cpu)
@@ -37,7 +48,7 @@ final class MenuBarWidgetTests: XCTestCase {
     }
 
     // Byte-unit fixtures ported from Stats Tests/Kit.swift::testUnitsGetReadableSpeed_byte.
-    // The 1024 B/s dot-color threshold is in Kit/Widgets/Speed.swift, not the unit formatter.
+    // The 1024 B/s activity-color threshold is in Kit/Widgets/Speed.swift, not the unit formatter.
     @MainActor func testSpeedRowsAndActivity() {
         let widget = MenuBarWidget(module: .network)
         for (bytes, text) in [(0.0, "0 KB/s"), (999, "0 KB/s"), (1_000, "1 KB/s"),
@@ -67,7 +78,13 @@ final class MenuBarWidgetTests: XCTestCase {
         XCTAssertTrue(widget.setStyle(.mini))
         XCTAssertEqual(widget.displayText, "41°")
         widget.setStyle(.stack)
-        XCTAssertEqual(widget.intrinsicContentSize.width, 0)
+        XCTAssertEqual(widget.displayText, "—")
+        XCTAssertEqual(widget.spokenValue, "Unavailable")
+        XCTAssertEqual(widget.accessibilityValue() as? String, "Unavailable")
+        XCTAssertGreaterThanOrEqual(widget.intrinsicContentSize.width, 22)
+        XCTAssertFalse(widget.update(nil))
+        XCTAssertTrue(widget.update(.sensors(selected: "42°", stack: ["42°"])))
+        XCTAssertEqual(widget.spokenValue, "42°")
     }
 
     // Synthetic three-slot chart: nil ticks leave gaps, steady state does not invalidate.
@@ -95,5 +112,26 @@ final class MenuBarWidgetTests: XCTestCase {
         XCTAssertEqual(widget.displayText, "—")
         XCTAssertTrue(widget.setStyle(.mini))
         XCTAssertEqual(widget.displayText, "—")
+    }
+
+    // Keep Stats' 2-row speed layout, but reserve space for both its arrow and long unit strings.
+    @MainActor func testLongValuesFitBetweenWidgetInsets() {
+        let widget = MenuBarWidget(module: .network)
+        let base = widget.intrinsicContentSize.width
+        widget.update(.network(uploadBytesPerSecond: 1e26, downloadBytesPerSecond: 0))
+        let font = NSFont.systemFont(ofSize: 9, weight: .light)
+        let textWidth = ("100000000000000.0 TB/s" as NSString).size(withAttributes: [.font: font]).width
+        XCTAssertGreaterThan(widget.intrinsicContentSize.width, base)
+        XCTAssertGreaterThanOrEqual(widget.intrinsicContentSize.width, textWidth + 6 + 8)
+        widget.update(nil)
+        XCTAssertEqual(widget.intrinsicContentSize.width, base)
+
+        for module in WidgetModule.allCases {
+            let label = MenuBarWidget(module: module, style: .label)
+            for letter in module.rawValue.uppercased().prefix(3) {
+                let glyph = (String(letter) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 7)])
+                XCTAssertGreaterThanOrEqual(label.intrinsicContentSize.width, glyph.width + 6)
+            }
+        }
     }
 }

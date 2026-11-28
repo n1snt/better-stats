@@ -26,13 +26,14 @@ public struct SettingsModel: Equatable, Sendable {
     public let networkInterfaces: [String]
     public let selectedInterface: String?
     public let processIntervals: [Metric: SampleInterval]
+    public let colors: [Metric: WidgetColor]
 
     public init(enabled: Set<Metric>, intervals: [Metric: SampleInterval], paused: Bool,
                 sensors: [SensorChoice] = [], selectedSensorID: String? = nil,
                 alerts: [Metric: UtilizationAlert] = [:], styles: [Metric: MenuBarStyle] = [:],
                 processLimits: [Metric: Int] = [:], combinedRAMProcesses: Bool = false,
                 networkInterfaces: [String] = [], selectedInterface: String? = nil,
-                processIntervals: [Metric: SampleInterval] = [:]) {
+                processIntervals: [Metric: SampleInterval] = [:], colors: [Metric: WidgetColor] = [:]) {
         self.enabled = enabled
         self.intervals = intervals
         self.paused = paused
@@ -45,6 +46,7 @@ public struct SettingsModel: Equatable, Sendable {
         self.networkInterfaces = networkInterfaces
         self.selectedInterface = selectedInterface
         self.processIntervals = processIntervals
+        self.colors = colors
     }
 }
 
@@ -56,6 +58,7 @@ public enum SettingsAction: Equatable, Sendable {
     /// Whole percent (1...100); nil turns off the alert without changing its saved level.
     case setAlertThreshold(Metric, percent: Int?)
     case setStyle(Metric, MenuBarStyle)
+    case setColor(Metric, WidgetColor)
     case setProcessLimit(Metric, Int)
     case setCombinedRAMProcesses(Bool)
     case selectInterface(String?)

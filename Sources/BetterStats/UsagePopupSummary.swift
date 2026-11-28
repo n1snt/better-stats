@@ -1,0 +1,42 @@
+import CPUFeature
+import Foundation
+import PopupUI
+import RAMFeature
+
+struct CPUDetails: Sendable {
+    let temperatureCelsius: Double?
+    let frequencyMHz: Double?
+    let limits: CPUPowerLimits?
+}
+
+func cpuSummary(_ sample: CPUSample?, details: CPUDetails?, units: PopupUnits, uptime: String?) -> PopupSummary {
+    let segments: [PopupSummary.Segment] = sample.map {
+        [.init($0.systemLoad, .red), .init($0.userLoad, .blue)]
+    } ?? []
+    let temperature = details?.temperatureCelsius.map {
+        let value = Measurement(value: $0, unit: UnitTemperature.celsius).converted(to: units.temperature)
+        return value.value.formatted(.number.precision(.fractionLength(0))) + value.unit.symbol
+    }
+    var rows: [PopupSummary.Detail] = [.init("thermometer", "Temperature", temperature)]
+    #if arch(arm64)
+    rows.append(.init("waveform.path.ecg", "Frequency", details?.frequencyMHz.map { "\(Int($0.rounded())) MHz" }))
+    #endif
+    rows.append(.init("clock", "Uptime", uptime))
+    return PopupSummary(title: "CPU usage", usage: sample?.totalUsage, segments: segments, details: rows)
+}
+
+func ramSummary(_ sample: RAMSample?) -> PopupSummary {
+    let segments: [PopupSummary.Segment] = sample.map { value in
+        let total = Double(value.total)
+        return [.init(Double(value.app) / total, .blue), .init(Double(value.wired) / total, .orange),
+                .init(Double(value.compressed) / total, .pink)]
+    } ?? []
+    func bytes(_ value: Int64?) -> String? {
+        value.map { $0 == 0 ? "0 KB" : ByteCountFormatter.string(fromByteCount: $0, countStyle: .memory) }
+    }
+    return PopupSummary(title: "Memory usage", usage: sample?.usage, segments: segments, details: [
+        .init("memorychip", "Used memory", bytes(sample?.used)),
+        .init("waveform.path.ecg", "Memory pressure", sample?.pressurePercentage.map { "\($0)%" }),
+        .init("arrow.left.arrow.right", "Swap used", bytes(sample?.swap?.used))
+    ])
+}

@@ -16,11 +16,11 @@ actor ProcessLists {
                 let reader = cpu ?? CPUProcessReader()
                 cpu = reader
                 return try reader.read(limit: limit).map {
-                    PopupRow($0.name, "\($0.usagePercent.formatted(.number.precision(.fractionLength(1))))%")
+                    PopupRow($0.name, "\($0.usagePercent.formatted(.number.precision(.fractionLength(1))))%", processID: $0.pid)
                 }
             case .ram:
                 return try await RAMReader().topProcesses(limit: limit, combined: combined).map {
-                    PopupRow($0.name, $0.formattedMemory)
+                    PopupRow($0.name, $0.formattedMemory, processID: $0.pid)
                 }
             default: return []
             }

@@ -12,10 +12,10 @@ struct ModuleDisplaySettings: View {
         if let widget = WidgetModule(rawValue: module.rawValue) {
             let styles = widget.styles
             let current = model.styles[module].flatMap { styles.contains($0) ? $0 : nil } ?? widget.defaultStyle
-            GroupBox {
-                HStack {
-                    Text("Menu bar widget")
-                    Spacer()
+            let colors = WidgetColor.options(for: widget)
+            let color = model.colors[module].flatMap { colors.contains($0) ? $0 : nil } ?? .automatic
+            SettingsSection(title: "Menu bar widget") {
+                SettingsRow(title: "Style") {
                     Picker("Menu bar widget", selection: Binding(
                         get: { current }, set: { send(.setStyle(module, $0)) })) {
                         ForEach(styles, id: \.self) { Text($0.settingsTitle).tag($0) }
@@ -23,40 +23,46 @@ struct ModuleDisplaySettings: View {
                     .labelsHidden()
                     .fixedSize()
                 }
-                .padding(6)
+                Divider()
+                SettingsRow(title: "Color") {
+                    Menu(color.title) {
+                        Picker("Menu bar widget color", selection: Binding(
+                            get: { color }, set: { if $0 != color { send(.setColor(module, $0)) } })) {
+                            ForEach(colors, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.inline)
+                    }
+                    .fixedSize()
+                    .accessibilityLabel("Menu bar widget color")
+                    .accessibilityValue(color.title)
+                }
             }
         }
         if module != .sensors, let limit = model.processLimits[module] {
-            GroupBox {
-                VStack {
-                    if module == .ram {
-                        HStack {
-                            Text("Combined processes")
-                            Spacer()
-                            Toggle("Combined processes", isOn: Binding(
-                                get: { model.combinedRAMProcesses }, set: { send(.setCombinedRAMProcesses($0)) }))
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                        }
-                        Divider()
+            SettingsSection(title: "Top processes") {
+                if module == .ram {
+                    SettingsRow(title: "Combined processes") {
+                        Toggle("Combined processes", isOn: Binding(
+                            get: { model.combinedRAMProcesses }, set: { send(.setCombinedRAMProcesses($0)) }))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
                     }
-                    HStack {
-                        Text("Number of top processes")
-                        Spacer()
-                        Menu(processCounts.contains(limit) ? "\(limit)" : "\(limit) (unsupported)") {
-                            ForEach(processCounts, id: \.self) { count in
-                                Button { send(.setProcessLimit(module, count)) } label: {
-                                    if limit == count { Label("\(count)", systemImage: "checkmark") } else { Text("\(count)") }
-                                }
+                    Divider()
+                }
+                SettingsRow(title: "Number of top processes") {
+                    Menu(processCounts.contains(limit) ? "\(limit)" : "\(limit) (unsupported)") {
+                        ForEach(processCounts, id: \.self) { count in
+                            Button { send(.setProcessLimit(module, count)) } label: {
+                                if limit == count { Label("\(count)", systemImage: "checkmark") } else { Text("\(count)") }
                             }
                         }
-                        .fixedSize()
-                        .accessibilityLabel("Number of top processes")
-                        .accessibilityValue("\(limit)")
                     }
+                    .fixedSize()
+                    .accessibilityLabel("Number of top processes")
+                    .accessibilityValue("\(limit)")
                 }
-                .padding(6)
             }
         }
     }
