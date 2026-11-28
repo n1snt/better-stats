@@ -18,4 +18,10 @@ Sample readings from the four widgets:
 | :---: | :---: |
 | [<img src="docs/screenshots/network.png" width="300" alt="Network widget with upload and download rates and traffic history">](docs/screenshots/network.png) | [<img src="docs/screenshots/sensors.png" width="300" alt="Sensors widget with a selected sensor’s history and hardware readings">](docs/screenshots/sensors.png) |
 
+## Dashboard and settings
+
+| Dashboard | General Settings |
+| :---: | :---: |
+| [<img src="docs/screenshots/dashboard.png" width="360" alt="Hardware overview for a sample M1 Pro MacBook Pro">](docs/screenshots/dashboard.png) | [<img src="docs/screenshots/settings.png" width="360" alt="Better Stats preferences, settings backup, and stress tests">](docs/screenshots/settings.png) |
+
 Adapted from [Stats](https://github.com/exelban/stats) by Serhiy Mytrovtsiy. [MIT license](LICENSE) · [Documentation](docs/)
