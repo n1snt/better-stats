@@ -3,7 +3,7 @@ import MonitoringCore
 import PopupUI
 import SwiftUI
 
-enum SettingsPage: Hashable {
+public enum SettingsPage: Hashable {
     case dashboard, module(Metric), general
 }
 
@@ -75,9 +75,12 @@ public final class SettingsWindow: NSWindowController {
     required init?(coder: NSCoder) { fatalError() }
 
     public func open(module: Metric? = nil) {
+        open(page: module.map(SettingsPage.module) ?? .dashboard)
+    }
+
+    public func open(page: SettingsPage) {
         if previewMetric != nil, !previewVisible { stopPreview() }
-        let page = module.map(SettingsPage.module) ?? .dashboard
-        if page == state.page, let module {
+        if page == state.page, case let .module(module) = page {
             onSelectModule?(module)
         } else {
             visit(page)

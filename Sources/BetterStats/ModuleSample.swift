@@ -5,7 +5,9 @@ import PopupUI
 struct ModuleSample: Sendable {
     let metric: Metric
     var text: String? = nil
+    var sourceName: String? = nil
     var lines: [String] = []
+    var clockNames: [String] = []
     var fraction: Double? = nil
     var readRate: Double? = nil
     var writeRate: Double? = nil
@@ -14,6 +16,8 @@ struct ModuleSample: Sendable {
     var isBatteryPowered: Bool? = nil
     var isCharging: Bool? = nil
     var batteryMinutes: Int? = nil
+    var batteryStatus: String? = nil
+    var batteryCondition: String? = nil
     var isChargeHeld: Bool? = nil
     var bluetoothDevices: [BluetoothBatterySample] = []
 }

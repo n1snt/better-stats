@@ -23,10 +23,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var latest: [Metric: MetricReading] = [:]
 
     lazy var statusItems = StatusItems(
+        overview: { [weak self] metric, reading, widget in
+            var summary = CombinedSummaryReading(reading, widget: widget, history: self?.popups.history(for: metric))
+            if case .network = reading, let network = self?.networkDetails {
+                if let local = network.snapshot?.localIPv4.first?.debugDescription ?? network.snapshot?.localIPv6.first?.debugDescription {
+                    summary.details.append("Local \(local)")
+                }
+                if let address = network.probes.address { summary.details.append("Public \(address)") }
+            }
+            return summary
+        },
         open: { [weak self] metric, button in self?.showPopup(metric, at: button) },
-        settings: { [weak self] metric in self?.showSettings(metric) }
+        settings: { [weak self] page in self?.showSettings(page) }
     )
-    lazy var popups = ModulePopups(settings: { [weak self] in self?.showSettings($0) },
+    lazy var popups = ModulePopups(settings: { [weak self] in self?.showSettings(.module($0)) },
                                     visibilityChanged: { [weak self] metric, shown in
         self?.visibilityChanged(metric, shown: shown)
     })
@@ -48,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showSettings(nil)
+        showSettings(.dashboard)
         return true
     }
 
@@ -161,7 +171,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .unreachable: false
             default: networkOptions.probeHost.isEmpty ? networkDetails.reachable : nil
             }
-            statusItems.update(reading, networkConnected: connected)
             if alerts.observe(reading) { settings?.update(settingsModel) }
             if case let .sensors(sample) = reading {
                 temperature = sample.readings.first { $0.key == "Average CPU" }
@@ -171,10 +180,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let details = await collector.cpuDetails(sharedTemperature: temperature, temperatureNeeded: summary,
                                                         frequencyNeeded: summary || popups.shows("Frequency", in: .cpu),
                                                         limitsNeeded: popups.shows("Details", in: .cpu))
-                if version == generation { popups.update(reading, details: details) }
+                guard version == generation else { return }
+                popups.update(reading, details: details)
             } else {
                 popups.update(reading, sensorDetailsLoaded: sensorPanel != nil && sensorPanel === popups.visibleController(for: .sensors))
             }
+            statusItems.update(reading, networkConnected: connected)
             settings?.sampleDidChange(metric)
         }
     }

@@ -43,6 +43,8 @@ final class ModulePopups {
 
     func isVisible(_ metric: Metric) -> Bool { controllers[metric]?.isVisible == true }
 
+    func history(for metric: Metric) -> PopupHistory? { histories[metric] }
+
     func preview(_ reading: MetricReading?) -> [PopupSection]? {
         guard let reading, let history = histories[reading.metric] else { return nil }
         if units == nil { units = PopupUnits(defaults) }

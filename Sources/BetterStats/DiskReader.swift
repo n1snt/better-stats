@@ -55,7 +55,7 @@ final class DiskReader {
         let writeCharts = details && !hidden.contains("Per-volume write history")
         let capacity = readCharts || writeCharts ? PopupHistory.capacity(for: .disk, defaults: defaults) : 0
         var visibleCharts: Set<String> = []
-        var sample = ModuleSample(metric: .disk)
+        var sample = ModuleSample(metric: .disk, sourceName: main?.name)
         var current = [UInt64: DiskCounters]()
         defer { previous = current }
         for volume in visible {
