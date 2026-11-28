@@ -4,7 +4,7 @@
 
 Better Stats is a native Mac menu bar monitor built to be a **lighter, faster alternative to [Stats](https://github.com/exelban/stats)**. It focuses on four things: CPU, memory, network traffic, and hardware sensors. Click any reading to see its history and details.
 
-**Version 1.0.1** · macOS 12 and later · Apple silicon and Intel
+**Version 1.0.2** · macOS 12 and later · Apple silicon and Intel
 
 ## How much lighter?
 
