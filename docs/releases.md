@@ -1,41 +1,17 @@
 # Checks and releases
 
-Opening, reopening, updating or marking a pull request ready for review runs
-`make test` and `make app`. Both checks must pass. The workflow uses the
-[xcode-27 runner](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
-with Xcode 27.2.
+Only [GitHub Actions](../.github/workflows/checks.yml) builds and publishes releases. The [release skill](../.opencode/skills/release/SKILL.md) covers authorization, tags, recovery and verification.
 
-To release, push **one new tag** at the reviewed commit, either `v1.0.1` or
-`1.0.1`. Use three decimal components with no leading zeros, prerelease suffix
-or build metadata. Don't move tags, delete and reuse them, or push both spellings
-of a version. Restrict who can create release tags in the repository rules.
+| Job | What it does | If it fails |
+|---|---|---|
+| `source` | Resolves one commit and validates the version. On releases the tag must match the app version. | Check the ref and version before starting another run. |
+| `test` | Runs `make test` on that commit. Runs alongside `build`. | Retry tests without rebuilding a successful app. |
+| `build` | Builds and signs both architectures with hosted Xcode 27.2. Saves the app as an internal artifact with its executable permissions intact. | Retry the build and downstream jobs. |
+| `package` | Takes the signed app from `build`. Creates a DMG, mounts it read-only, and checks the shortcut, layout, signature, versions and macOS 12 minimum on both architectures. | Retry packaging using the same app. |
+| `publish` | Requires successful tests and packaging. Checks that the tag hasn't moved and verifies the DMG digest before and after upload. Only this job has write access. | Retry publishing using the same verified DMG. |
 
-The tagged source runs the tests and builds a universal Release app with
-`make app`. Both bundle version fields use the tag without the optional `v`.
-The workflow verifies the disk image, mounts it read-only, and checks the app’s signature, versions and macOS 12 deployment
-target for both CPU architectures. A separate job with write access uploads
-`Better-Stats-1.0.1-universal.dmg` to a draft GitHub Release, then publishes
-it. Rerunning after an interrupted upload resumes the draft. Rerunning after
-publication leaves the existing asset alone. No personal token or signing
-secret is needed.
+Pull requests run through `package`, never `publish`. A new tag (`v1.2.3` or `1.2.3`, not both) starts the full pipeline. Never move a release tag. The published asset is a universal DMG, ad-hoc signed and not notarized.
 
-If the tag already exists and the release workflow itself needed fixing, run
-`gh workflow run checks.yml --ref main -f tag=v1.0.1`. This uses the workflow
-from `main`, but checks out, tests and packages the tagged source. Publish release
-assets only through this workflow.
+For transient failures, use `gh run rerun RUN_ID --failed` and `gh run watch RUN_ID --exit-status`. Artifacts are selected by ID from that workflow run. A new attempt that rebuilds an artifact gets a new ID; consumers use the ID from the successful producer. If an artifact has expired, rerun its producer and downstream jobs.
 
-Packaging needs Python 3.9 or later. The script installs its pinned Finder layout
-tools in a temporary environment. It renders the [installer artwork](../Resources/Installer/background.svg)
-at two resolutions and saves the [window size and icon positions](../scripts/dmg-layout.py)
-on the image. It doesn't need to control Finder or change Finder preferences.
-
-To check the same package locally without creating a tag or release, from the
-repository root run:
-
-```sh
-make test
-scripts/release-package v1.0.1
-hdiutil verify .build/releases/Better-Stats-1.0.1-universal.dmg
-```
-
-The release app is ad-hoc signed. It is not Developer ID signed or notarized.
+If a workflow fix landed after the tag, dispatch `gh workflow run checks.yml --ref main -f tag=EXISTING_TAG`. Recovery uses the existing tag for the app, tests and installer artwork, and the workflow's packaging driver. A published asset is never overwritten; a digest or ownership mismatch stops the job.
