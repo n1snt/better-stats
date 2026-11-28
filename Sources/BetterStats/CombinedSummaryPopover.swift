@@ -18,7 +18,9 @@ final class CombinedSummaryPopover: NSPopover {
         model.rows = rows
         behavior = .transient
         animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        contentViewController = NSHostingController(rootView: SummaryView(model: model, open: open))
+        let controller = NSHostingController(rootView: SummaryView(model: model, open: open))
+        contentViewController = controller
+        contentSize = controller.view.fittingSize
     }
 
     @available(*, unavailable)

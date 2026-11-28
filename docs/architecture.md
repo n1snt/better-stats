@@ -6,6 +6,8 @@
 4. The app sends the same sample to the widget, rolling chart and configured alerts. Widgets compare what they would draw before asking AppKit to redraw. Closed popups keep bounded chart data without laying out views.
 5. Opening a popup changes what is read. CPU frequency and top processes are detail reads. The process list can have a different interval from the menu. Closing the popup stops that work.
 
+Sampling, top-process lists and configured connectivity checks default to two seconds to reduce polling. Disk still defaults to ten seconds, and Battery and Bluetooth to fifteen. Saved intervals take precedence, including one second.
+
 The network reader watches the system configuration store. A link or interface change invalidates the previous byte counters. Network totals are saved separately from rate calculations; restoring totals never creates a traffic spike.
 
 The sensor reader starts with the selected key and asks for any inputs it depends on. For example, average system power uses `PSTR`; it doesn't need every temperature on the chip. When CPU and Sensors are due together and need the same CPU temperature, both use one reading.

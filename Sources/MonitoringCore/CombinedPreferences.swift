@@ -2,6 +2,7 @@ import CoreFoundation
 import Foundation
 
 public struct CombinedPreferences: Equatable, Sendable {
+    public static let defaultSpacing = 4
     public enum Key {
         public static let summary = "CombinedModules_popup", separator = "CombinedModules_separator"
         public static let spacing = "CombinedModules_spacing", modifier = "CombinedModules_modifier", order = "CombinedModules_order"
@@ -28,8 +29,8 @@ public struct CombinedPreferences: Equatable, Sendable {
     public init(_ defaults: UserDefaults = .standard) {
         summary = defaults.bool(forKey: Key.summary)
         separator = defaults.bool(forKey: Key.separator)
-        let space = defaults.integer(forKey: Key.spacing)
-        spacing = (0...8).contains(space) ? space : 0
+        let space = defaults.object(forKey: Key.spacing) as? Int ?? Self.defaultSpacing
+        spacing = (0...8).contains(space) ? space : Self.defaultSpacing
         modifier = defaults.string(forKey: Key.modifier).flatMap(Modifier.init) ?? (summary ? .option : .off)
         order = (defaults.stringArray(forKey: Key.order) ?? []).compactMap(Metric.init)
     }

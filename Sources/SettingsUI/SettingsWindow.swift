@@ -18,7 +18,7 @@ final class WindowState: ObservableObject {
 }
 
 @MainActor
-public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
+public final class SettingsWindow: NSWindowController {
     private let state: WindowState
     private let onSelectModule: (@MainActor (Metric) -> Void)?
     private let cachedPreview: @MainActor (Metric) -> [PopupSection]?
@@ -41,7 +41,9 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         super.init(window: window)
         window.isReleasedWhenClosed = false
         window.title = "Better Stats"
-        window.toolbarStyle = .unifiedCompact
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
 
         let sidebar = SettingsSidebar(state: state, select: { [weak self] in self?.visit($0) },
                                       send: onAction, openURL: openURL, quit: onQuit)
@@ -54,7 +56,8 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         split.splitView.isVertical = true
         split.addSplitViewItem(side)
         split.addSplitViewItem(NSSplitViewItem(viewController: NSHostingController(
-            rootView: SettingsView(state: state, togglePreview: { [weak self] in self?.togglePreview() }, send: onAction))))
+            rootView: SettingsView(state: state, togglePreview: { [weak self] in self?.togglePreview() }, send: onAction)
+                .ignoresSafeArea(.container, edges: .top))))
         window.contentViewController = split
         window.contentMinSize = NSSize(width: 620, height: 400)
         window.setContentSize(size)
@@ -62,10 +65,6 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         window.center()
         window.setFrameAutosaveName("BetterStats.Settings.WindowFrame")
 
-        let toolbar = NSToolbar(identifier: "BetterStats.Settings.Toolbar")
-        toolbar.displayMode = .iconOnly
-        toolbar.delegate = self
-        window.toolbar = toolbar
         NotificationCenter.default.addObserver(self, selector: #selector(updatePreviewDemand),
             name: NSWindow.didChangeOcclusionStateNotification, object: window)
         NotificationCenter.default.addObserver(self, selector: #selector(stopPreview),
@@ -139,13 +138,4 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         let sections = cachedPreview(metric)
         if state.preview.sections != sections { state.preview.sections = sections }
     }
-
-    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.sidebarTrackingSeparator]
-    }
-
-    public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbarAllowedItemIdentifiers(toolbar)
-    }
-
 }

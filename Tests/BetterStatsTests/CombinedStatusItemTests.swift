@@ -5,12 +5,15 @@ import Testing
 @testable import BetterStats
 @testable import SensorsFeature
 
-// Stats/Views/CombinedView.swift lays enabled widgets edge to edge at default spacing.
+// Stats/Views/CombinedView.swift lays enabled widgets edge to edge when spacing is set to None.
 @Test @MainActor func combinedSectionsRouteClicksAndKeepTheirWidgetsWhenSplit() throws {
     _ = NSApplication.shared
     var opened: [Metric] = [], anchors: [NSStatusBarButton] = []
     var settingsOpened = false
-    let items = StatusItems(open: { opened.append($0); anchors.append($1) }, settings: { _ in settingsOpened = true })
+    let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(0, forKey: CombinedPreferences.Key.spacing)
+    let items = StatusItems(defaults: defaults, open: { opened.append($0); anchors.append($1) }, settings: { _ in settingsOpened = true })
     let metrics: [Metric] = [.cpu, .sensors, .ram]
     items.configure(enabled: metrics, paused: false, styles: [.cpu: .label], colors: [.cpu: .indigo], combined: true)
     let group = try #require(items.combinedItem)

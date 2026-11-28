@@ -46,6 +46,8 @@ final class CombinedStatusItem: NSObject, NSPopoverDelegate {
         self.summaryValue = summaryValue
         super.init()
         item.autosaveName = "CombinedModules"
+        // A status button with only custom subviews can otherwise collapse to zero height.
+        item.button?.heightAnchor.constraint(equalToConstant: NSStatusBar.system.thickness).isActive = true
         item.button?.toolTip = "Combined modules"
         item.button?.setAccessibilityLabel("Combined modules")
         item.button?.target = self
@@ -106,10 +108,11 @@ final class CombinedStatusItem: NSObject, NSPopoverDelegate {
                 if preferences.separator {
                     if lines == separators.count {
                         let line = CombinedSeparator()
+                        line.autoresizingMask = [.height]
                         button.addSubview(line)
                         separators.append(line)
                     }
-                    separators[lines].frame = NSRect(x: x, y: 3, width: 1, height: max(0, button.bounds.height - 6))
+                    separators[lines].frame = NSRect(x: x + 1, y: 3, width: 1, height: max(0, button.bounds.height - 6))
                     lines += 1
                     x += CGFloat(3 + preferences.spacing)
                 }
@@ -150,9 +153,9 @@ final class CombinedStatusItem: NSObject, NSPopoverDelegate {
     }
 
     func activate(atX x: CGFloat, modifiers: NSEvent.ModifierFlags = []) {
+        if opensSummary(modifiers) { toggleSummary(); return }
         guard x >= 0, x < item.length else { return }
-        if opensSummary(modifiers) { toggleSummary() }
-        else if let section = sections.last(where: { $0.frame.minX <= x }) { activate(section) }
+        if let section = sections.last(where: { $0.frame.minX <= x }) { activate(section) }
     }
 
     private func opensSummary(_ flags: NSEvent.ModifierFlags) -> Bool {

@@ -8,7 +8,7 @@ public struct GPUModuleSettings: View {
     @AppStorage(GPUSetting.device.rawValue) private var selected = "automatic"
     @AppStorage(GPUSetting.showType.rawValue) private var showType = false
     @AppStorage(GPUSetting.processes.rawValue) private var processes = 8
-    @AppStorage(GPUSetting.processInterval.rawValue) private var interval = SampleInterval.one
+    @AppStorage(GPUSetting.processInterval.rawValue) private var interval = SampleInterval.standard
     @State private var devices: [GPUDevice] = []
     @State private var discovery = 0
     #if arch(x86_64)

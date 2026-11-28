@@ -72,7 +72,7 @@ public struct NetworkPreferences: Equatable, Sendable {
             ? Double(amount) * choice(Key.thresholdUnit, NetworkThresholdUnit.MB).scale : nil
         probeMode = choice(Key.mode, .icmp)
         probeHost = defaults.string(forKey: probeMode == .icmp ? Key.icmp : Key.http) ?? ""
-        probeInterval = SampleInterval(rawValue: defaults.integer(forKey: Key.interval)) ?? .one
+        probeInterval = SampleInterval(rawValue: defaults.integer(forKey: Key.interval)) ?? .standard
         showsProcesses = !Metric.network.hiddenPopupSections(in: defaults).contains("Top processes")
         vpnAdjustment = defaults.bool(forKey: Key.vpn)
         textTemplate = defaults.string(forKey: Key.text) ?? "$addr.public - $status"
