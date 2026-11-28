@@ -13,7 +13,11 @@ app:
 		plutil -replace CFBundleVersion -string "$$RELEASE_VERSION" "$(APP)/Contents/Info.plist"; \
 	fi
 	cp LICENSE Resources/Stats-LICENSE "$(APP)/Contents/Resources/"
-	cp "$$(swift build $(APP_BUILD_FLAGS) -c release --show-bin-path)/BetterStats" "$(APP)/Contents/MacOS/"
+	@bin=.build/release; \
+	if [ -n "$${SWIFTPM_BUILD_DIR:-}" ] || { [ -n "$(APP_BUILD_FLAGS)" ] && [ "$(APP_BUILD_FLAGS)" != '--arch arm64 --arch x86_64' ]; }; then \
+		bin=$$(swift build $(APP_BUILD_FLAGS) -c release --show-bin-path) || exit; \
+	fi; \
+	cp "$$bin/BetterStats" "$(APP)/Contents/MacOS/"
 	codesign --force --sign - "$(APP)"
 	codesign --verify --strict "$(APP)"
 
