@@ -56,6 +56,9 @@ jobs:
         with:
           ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
+      # The v1.1.1 layout fixture measures from the window edge with overlay scrollbars.
+      - if: github.event_name == 'workflow_dispatch' && inputs.tag == 'v1.1.1'
+        run: defaults write NSGlobalDomain AppleShowScrollBars -string WhenScrolling
       - run: make test
 
   build:
