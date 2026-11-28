@@ -46,7 +46,8 @@ final class CombinedStatusItem: NSObject, NSPopoverDelegate {
         self.summaryValue = summaryValue
         super.init()
         item.autosaveName = "CombinedModules"
-        // A status button with only custom subviews can otherwise collapse to zero height.
+        // AppKit needs a button image to mirror our custom widgets onto inactive menu bars.
+        item.button?.image = NSImage(size: NSSize(width: 1, height: NSStatusBar.system.thickness))
         item.button?.heightAnchor.constraint(equalToConstant: NSStatusBar.system.thickness).isActive = true
         item.button?.toolTip = "Combined modules"
         item.button?.setAccessibilityLabel("Combined modules")
