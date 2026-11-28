@@ -8,7 +8,7 @@ struct PopupHistory {
     private struct Point {
         let first, second: Double?
     }
-    private let capacity: Int
+    let capacity: Int
     private var points: [Point] = []
     private var next = 0
     private var sensorKey: String?
@@ -41,11 +41,11 @@ struct PopupHistory {
         next = (next + 1) % capacity
     }
 
-    func chart(unit: String, second: Bool = false) -> PopupChart {
+    func chart(unit: String, second: Bool = false, convert: (Double) -> Double = { $0 }) -> PopupChart {
         let offset = points.count == capacity ? next : 0
         let samples = points.indices.map { index in
             let point = points[(index + offset) % capacity]
-            return second ? point.second : point.first
+            return (second ? point.second : point.first).map(convert)
         }
         return PopupChart(samples: samples, capacity: capacity, unit: unit)
     }

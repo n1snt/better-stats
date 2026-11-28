@@ -29,7 +29,8 @@ extension AppDelegate {
             networkInterfaces: interfaces,
             selectedInterface: preferences.selectedInterface,
             processIntervals: [.cpu: preferences.processInterval(for: .cpu), .ram: preferences.processInterval(for: .ram)],
-            colors: widgetColors
+            colors: widgetColors,
+            general: generalSettingsModel
         )
     }
 
@@ -43,8 +44,21 @@ extension AppDelegate {
         settings?.open(module: metric)
     }
 
+    func didRestorePreferences() {
+        alerts.reload()
+        popups.reloadHistoryLimits()
+        for metric: Metric in [.cpu, .ram] {
+            popups.setProcessLimit(preferences.processLimit(for: metric), for: metric)
+        }
+        if popups.isVisible(.network) { loadNetworkConfiguration(forPopup: true) }
+        applyPreferences()
+    }
+
     private func handle(_ action: SettingsAction) {
         switch action {
+        case let .general(action):
+            handleGeneral(action)
+            return
         case let .setEnabled(metric, enabled): preferences.setEnabled(enabled, for: metric)
         case let .setInterval(metric, interval): preferences.setInterval(interval, for: metric)
         case let .setPaused(paused): preferences.paused = paused

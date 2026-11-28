@@ -2,10 +2,14 @@ import AppKit
 import MonitoringCore
 import SwiftUI
 
+enum SettingsPage: Hashable {
+    case dashboard, module(Metric), general
+}
+
 @MainActor
 final class WindowState: ObservableObject {
     @Published var model: SettingsModel
-    @Published var module: Metric = .cpu
+    @Published var page: SettingsPage = .dashboard
 
     init(_ model: SettingsModel) { self.model = model }
 }
@@ -18,6 +22,7 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
 
     public init(model: SettingsModel, onSelectModule: (@MainActor (Metric) -> Void)? = nil,
                 onQuit: @escaping @MainActor () -> Void = { NSApplication.shared.terminate(nil) },
+                openURL: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) },
                 onAction: @escaping @MainActor (SettingsAction) -> Void) {
         state = WindowState(model)
         self.onSelectModule = onSelectModule
@@ -30,10 +35,8 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         window.title = "Better Stats"
         window.toolbarStyle = .unifiedCompact
 
-        let sidebar = SettingsNavigationPane(state: state, select: { [weak self] module in
-            // The SwiftUI list can deliver its selection while updating the AppKit table.
-            DispatchQueue.main.async { [weak self] in self?.visit(module) }
-        }, send: onAction, quit: onQuit)
+        let sidebar = SettingsSidebar(state: state, select: { [weak self] in self?.visit($0) },
+                                      send: onAction, openURL: openURL, quit: onQuit)
         let side = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: sidebar))
         side.minimumThickness = 184
         side.maximumThickness = 280
@@ -61,10 +64,11 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
     required init?(coder: NSCoder) { fatalError() }
 
     public func open(module: Metric? = nil) {
-        if let module, state.module != module {
-            visit(module)
+        let page = module.map(SettingsPage.module) ?? .dashboard
+        if page == state.page, let module {
+            onSelectModule?(module)
         } else {
-            onSelectModule?(state.module)
+            visit(page)
         }
         window?.deminiaturize(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -76,10 +80,10 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         if state.model != model { state.model = model }
     }
 
-    private func visit(_ module: Metric) {
-        guard module != state.module else { return }
-        state.module = module
-        onSelectModule?(module)
+    private func visit(_ page: SettingsPage) {
+        guard page != state.page else { return }
+        state.page = page
+        if case let .module(module) = page { onSelectModule?(module) }
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -90,17 +94,4 @@ public final class SettingsWindow: NSWindowController, NSToolbarDelegate {
         toolbarAllowedItemIdentifiers(toolbar)
     }
 
-}
-
-private struct SettingsNavigationPane: View {
-    @ObservedObject var state: WindowState
-    let select: (Metric) -> Void
-    let send: (SettingsAction) -> Void
-    let quit: () -> Void
-
-    var body: some View {
-        SettingsSidebar(module: state.module, paused: state.model.paused, select: select, togglePause: {
-            send(.setPaused(!state.model.paused))
-        }, quit: quit)
-    }
 }

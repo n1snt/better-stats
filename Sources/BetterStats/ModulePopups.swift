@@ -37,6 +37,17 @@ final class ModulePopups {
 
     func isVisible(_ metric: Metric) -> Bool { controllers[metric]?.isVisible == true }
 
+    func refreshDisplayPreferences() {
+        if !controllers.isEmpty { units = PopupUnits() }
+    }
+
+    func reloadHistoryLimits() {
+        for metric in Metric.allCases {
+            let capacity = PopupHistory.capacity(for: metric)
+            if histories[metric]?.capacity != capacity { histories[metric] = PopupHistory(capacity: capacity) }
+        }
+    }
+
     func visibleController(for metric: Metric) -> PopupController? {
         isVisible(metric) ? controllers[metric] : nil
     }

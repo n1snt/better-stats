@@ -15,9 +15,15 @@ extension Metric {
 }
 
 @MainActor
-struct MetricWidget {
+final class MetricWidget {
     let view: MenuBarWidget
     var width: CGFloat { view.intrinsicContentSize.width }
+    private var selectedSensor: SensorReading?
+    var temperature: UnitTemperature = .celsius {
+        didSet {
+            if temperature != oldValue, let selectedSensor { _ = present(sensorMeasurement(selectedSensor)) }
+        }
+    }
 
     init(_ metric: Metric, style: MenuBarStyle?) {
         view = MenuBarWidget(module: metric.widgetModule, style: style)
@@ -40,22 +46,41 @@ struct MetricWidget {
             measurement = .network(uploadBytesPerSecond: value.sentBytesPerSecond,
                                    downloadBytesPerSecond: value.receivedBytesPerSecond)
         case let .sensors(value):
-            let text = value.selected.flatMap(Self.text)
-            measurement = .sensors(selected: text, stack: text.map { [$0] } ?? [])
-        case .unavailable: measurement = nil
+            selectedSensor = value.selected
+            measurement = sensorMeasurement(value.selected)
+        case .unavailable:
+            selectedSensor = nil
+            measurement = nil
         }
+        return present(measurement)
+    }
+
+    private func present(_ measurement: WidgetMeasurement?) -> Bool {
         guard view.update(measurement) else { return false }
         let size = view.intrinsicContentSize
         if view.frame.size != size { view.setFrameSize(size) }
         return true
     }
 
-    private static func text(_ reading: SensorReading) -> String? {
-        guard let value = reading.value else { return nil }
-        if reading.unit == .rpm, let maximum = reading.maximumRPM, maximum > 0 {
-            return "\(Int((value / maximum * 100).rounded()))%"
+    private func sensorMeasurement(_ reading: SensorReading?) -> WidgetMeasurement {
+        let text = reading.flatMap(text(for:))
+        return .sensors(selected: text, stack: text.map { [$0] } ?? [])
+    }
+
+    private func text(for reading: SensorReading) -> String? {
+        guard var value = reading.value, value.isFinite else { return nil }
+        let suffix: String
+        if reading.unit == .celsius {
+            value = Measurement(value: value, unit: UnitTemperature.celsius).converted(to: temperature).value
+            suffix = "°" // Stats' Mini and Stack omit the unit letter.
+        } else if reading.unit == .rpm, let maximum = reading.maximumRPM {
+            guard maximum.isFinite, maximum > 0 else { return nil }
+            value = value / maximum * 100
+            suffix = "%"
+        } else {
+            suffix = reading.unit.rawValue
         }
-        let suffix = reading.unit == .celsius ? "°" : reading.unit.rawValue
-        return "\(Int(value.rounded()))\(suffix)"
+        guard let integer = Int(exactly: value.rounded()) else { return nil }
+        return "\(integer)\(suffix)"
     }
 }

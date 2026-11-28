@@ -5,7 +5,7 @@ import SettingsUI
 
 @MainActor
 final class AppAlerts {
-    private let monitor = AlertMonitor(defaults: .standard)
+    private var monitor = AlertMonitor(defaults: .standard)
     private let supported: [Metric: AlertMetric] = [.cpu: .cpuTotal, .ram: .ramUsed]
 
     var settings: [Metric: UtilizationAlert] {
@@ -13,6 +13,11 @@ final class AppAlerts {
             let saved = monitor.setting(for: key)
             return UtilizationAlert(enabled: saved.enabled, percent: saved.level)
         }
+    }
+
+    func reload() {
+        for key in supported.values { monitor.reset(key) }
+        monitor = AlertMonitor(defaults: .standard)
     }
 
     func set(_ metric: Metric, percent: Int?) {
