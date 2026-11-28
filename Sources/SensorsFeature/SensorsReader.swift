@@ -7,6 +7,9 @@ public final class SensorsReader {
     private let source: any SensorSource
     private let now: () -> TimeInterval
     private let catalog: SensorCatalog
+    private let makeHID: () -> (any HIDSensorSource)?
+    private var hid: (any HIDSensorSource)?
+    private var triedHID = false
     private let makeReport: () -> (any EnergyReporting)?
     private lazy var energyReport = makeReport()
     private var discovered: (keys: Set<String>, details: Set<String>, unknown: Set<String>, fans: [String])?
@@ -21,13 +24,15 @@ public final class SensorsReader {
         #else
         let makeReport: () -> (any EnergyReporting)? = { nil }
         #endif
-        try self.init(source: SMCDevice(), catalog: SensorCatalog(isM1: SensorCatalog.hostIsM1), makeReport: makeReport,
+        try self.init(source: SMCDevice(), catalog: SensorCatalog(isM1: SensorCatalog.hostIsM1), makeHID: { HIDEventSensors() }, makeReport: makeReport,
                       now: { ProcessInfo.processInfo.systemUptime })
     }
 
-    init(source: any SensorSource, catalog: SensorCatalog, makeReport: @escaping () -> (any EnergyReporting)? = { nil }, now: @escaping () -> TimeInterval) {
+    init(source: any SensorSource, catalog: SensorCatalog, makeHID: @escaping () -> (any HIDSensorSource)? = { nil },
+         makeReport: @escaping () -> (any EnergyReporting)? = { nil }, now: @escaping () -> TimeInterval) {
         self.source = source
         self.catalog = catalog
+        self.makeHID = makeHID
         self.now = now
         self.makeReport = makeReport
         powerSince = now()
@@ -35,31 +40,69 @@ public final class SensorsReader {
 
     public func read() throws -> SensorsSample { try read(selectedKey: Self.defaultKey) }
 
+    /// Settings need names and units, not a new power baseline or a reading from every chip.
+    public func inventory(includeUnknown: Bool, includeHID: Bool) throws -> [SensorReading] {
+        configureHID(enabled: includeHID, needed: true)
+        var keys = try detailKeys(includeUnknown: includeUnknown)
+        if let energyReport { keys.formUnion(energyReport.availableKeys) }
+        return keys.sorted().compactMap { key in
+            guard let unit = catalog.unit(key) ?? hid?.units[key] else { return nil }
+            let maximum = unit == .rpm && key != "Fastest fan" ? fanMaximum(key) : nil
+            return SensorReading(key: key, name: catalog.names[key] ?? key, unit: unit, value: nil, maximumRPM: maximum)
+        }
+    }
+
+    private func configureHID(enabled: Bool, needed: Bool) {
+        if !enabled {
+            hid = nil
+            triedHID = false
+        } else if needed && !triedHID {
+            hid = makeHID()
+            triedHID = true
+        }
+    }
+
+    private func detailKeys(includeUnknown: Bool) throws -> Set<String> {
+        if discovered == nil {
+            let keys = Set(try source.keys().filter { catalog.unit($0) != nil })
+            let fans = keys.filter { catalog.unit($0) == .rpm }.sorted()
+            var details = keys.intersection(catalog.names.keys).union(fans)
+            let unknown = keys.subtracting(details)
+            if keys.contains("PSTR") { details.formUnion([Self.defaultKey, "Total System Consumption"]) }
+            if !keys.isDisjoint(with: catalog.cpu) { details.formUnion(["Average CPU", "Hottest CPU"]) }
+            if !keys.isDisjoint(with: catalog.gpu) { details.formUnion(["Average GPU", "Hottest GPU"]) }
+            if fans.count > 1 { details.insert("Fastest fan") }
+            discovered = (keys, details, unknown, fans)
+        }
+        guard let discovered else { return [] }
+        var keys = discovered.details
+        if includeUnknown { keys.formUnion(discovered.unknown) }
+        if let hid { keys.formUnion(hid.units.keys) }
+        return keys
+    }
+
     public func read(selectedKey: String, additionalKeys: Set<String> = [], includeDetails: Bool = false,
-                     includeUnknown: Bool = false) throws -> SensorsSample {
+                     includeUnknown: Bool = false, includeHID: Bool = false, stackKeys: Set<String> = [],
+                     hiddenKeys: Set<String> = []) throws -> SensorsSample {
         var requested = additionalKeys
         requested.insert(selectedKey)
+        let stack = stackKeys.filter { key in
+            includeUnknown || key.utf8.count != 4 || catalog.names[key] != nil || catalog.unit(key) == .rpm
+        }
+        requested.formUnion(stack)
+        configureHID(enabled: includeHID, needed: includeHID && (includeDetails || requested.contains {
+            catalog.unit($0) == nil && HIDEventSensors.validKey($0)
+        }))
+        var popupKeys: Set<String> = []
         if includeDetails {
-            if discovered == nil {
-                let keys = Set(try source.keys().filter { catalog.unit($0) != nil })
-                let fans = keys.filter { catalog.unit($0) == .rpm }.sorted()
-                var details = keys.intersection(catalog.names.keys).union(fans)
-                let unknown = keys.subtracting(details)
-                if keys.contains("PSTR") { details.formUnion([Self.defaultKey, "Total System Consumption"]) }
-                if !keys.isDisjoint(with: catalog.cpu) { details.formUnion(["Average CPU", "Hottest CPU"]) }
-                if !keys.isDisjoint(with: catalog.gpu) { details.formUnion(["Average GPU", "Hottest GPU"]) }
-                if fans.count > 1 { details.insert("Fastest fan") }
-                discovered = (keys, details, unknown, fans)
-            }
-            if let discovered {
-                requested.formUnion(discovered.details)
-                if includeUnknown { requested.formUnion(discovered.unknown) }
-            }
+            popupKeys = try detailKeys(includeUnknown: includeUnknown)
+            if let energyReport { popupKeys.formUnion(energyReport.availableKeys) }
+            popupKeys.subtract(hiddenKeys)
+            requested.formUnion(popupKeys)
         }
         var reportWatts: [String: Double] = [:]
-        if includeDetails || !requested.isDisjoint(with: EnergyReport.keys), let energyReport {
+        if !requested.isDisjoint(with: EnergyReport.keys), let energyReport {
             reportWatts = energyReport.watts(at: now())
-            if includeDetails { requested.formUnion(EnergyReport.keys) }
         }
 
         // nil values are cached, too: a popup and an alert see the exact same sample.
@@ -84,7 +127,7 @@ public final class SensorsReader {
         let summary = needsPower ? integrate(physical("PSTR")) : nil
         var readings: [SensorReading] = []
         for key in requested.sorted() {
-            guard let unit = catalog.unit(key) else { continue }
+            guard let unit = catalog.unit(key) ?? hid?.units[key] else { continue }
             var maxRPM: Double?
             let value: Double?
             switch key {
@@ -98,13 +141,18 @@ public final class SensorsReader {
                 value = aggregate(fanKeys, maximum: true, minimumCount: 2)
                 if let value, let fastest = fanKeys.first(where: { physical($0) == value }) { maxRPM = fanMaximum(fastest) }
             default:
-                value = physical(key)
+                if catalog.unit(key) == nil {
+                    value = catalog.validated(hid?.value(key), key: key, unit: unit)
+                } else {
+                    value = physical(key)
+                }
                 if unit == .rpm, value != nil { maxRPM = fanMaximum(key) }
             }
             readings.append(SensorReading(key: key, name: catalog.names[key] ?? key, unit: unit,
-                                          value: value, maximumRPM: maxRPM))
+                                          value: value, maximumRPM: maxRPM, inPopupInventory: popupKeys.contains(key)))
         }
-        return SensorsSample(selected: readings.first { $0.key == selectedKey }, readings: readings)
+        return SensorsSample(selected: readings.first { $0.key == selectedKey }, readings: readings,
+                             stack: readings.filter { stack.contains($0.key) })
     }
 
     private func fanMaximum(_ key: String) -> Double? {

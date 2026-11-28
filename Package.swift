@@ -15,8 +15,8 @@ let package = Package(
         .target(name: "AlertFeature"),
         .target(name: "SensorsFeature"),
         .target(name: "StatsUI"),
-        .target(name: "PopupUI"),
-        .target(name: "SettingsUI", dependencies: ["MonitoringCore", "StatsUI"]),
+        .target(name: "PopupUI", dependencies: ["MonitoringCore"]),
+        .target(name: "SettingsUI", dependencies: ["MonitoringCore", "StatsUI", "AlertFeature"]),
         .executableTarget(name: "BetterStats", dependencies: [
             "MonitoringCore", "CPUFeature", "RAMFeature", "NetworkFeature",
             "SensorsFeature", "StatsUI", "PopupUI", "SettingsUI", "AlertFeature",

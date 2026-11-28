@@ -5,6 +5,14 @@ public struct RAMProcess: Sendable {
     public let pid: pid_t
     public let name: String
     public let bytes: Int64
+    public let startTime: UInt64?
+
+    init(pid: pid_t, name: String, bytes: Int64, startTime: UInt64? = nil) {
+        self.pid = pid
+        self.name = name
+        self.bytes = bytes
+        self.startTime = startTime
+    }
     public var formattedMemory: String {
         bytes == 0 ? "0 KB" : ByteCountFormatter.string(fromByteCount: bytes, countStyle: .memory)
     }
@@ -14,6 +22,7 @@ extension RAMReader {
     /// Explicit demand only; the regular RAM sample never enumerates tasks.
     public func topProcesses(limit: Int, combined: Bool = false) async throws -> [RAMProcess] {
         guard limit > 0 else { return [] }
+        var starts = [pid_t: UInt64]()
         let rows = try processIDs().compactMap { pid -> (pid_t, Int64)? in
             var info = rusage_info_v1()
             let status = withUnsafeMutablePointer(to: &info) {
@@ -23,6 +32,7 @@ extension RAMReader {
             }
             // Tasks can exit or deny access mid-snapshot; neither means zero footprint.
             guard status == 0, let bytes = Int64(exactly: info.ri_phys_footprint) else { return nil }
+            if info.ri_proc_start_abstime > 0 { starts[pid] = info.ri_proc_start_abstime }
             return (pid, bytes)
         }
         guard !rows.isEmpty else { throw RAMReadError.processListUnavailable }
@@ -30,11 +40,14 @@ extension RAMReader {
             guard combined, let owner = responsiblePID?(pid), owner >= 0 else { return pid }
             return owner
         }
-        let commands = ranked.map { commandName($0.pid) ?? ($0.pid != $0.first ? commandName($0.first) : nil) }
+        let details = ranked.map { row in
+            (commandName(row.pid) ?? (row.pid != row.first ? commandName(row.first) : nil), starts[row.pid])
+        }
         return await MainActor.run {
-            zip(ranked, commands).map { row, command in
+            zip(ranked, details).map { row, detail in
                 let app = NSRunningApplication(processIdentifier: row.pid)?.localizedName
-                return RAMProcess(pid: row.pid, name: displayName(command: command, app: app) ?? "PID \(row.pid)", bytes: row.bytes)
+                return RAMProcess(pid: row.pid, name: displayName(command: detail.0, app: app) ?? "PID \(row.pid)",
+                                  bytes: row.bytes, startTime: detail.1)
             }
         }
     }

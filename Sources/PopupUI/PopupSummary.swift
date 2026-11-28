@@ -1,7 +1,7 @@
+import MonitoringCore
+
 public struct PopupSummary: Equatable, Sendable {
-    public enum Color: Equatable, Sendable {
-        case blue, red, orange, pink, purple, green
-    }
+    public typealias Color = PopupPreferences.Color
 
     public struct Segment: Equatable, Sendable {
         public let fraction: Double
@@ -27,7 +27,8 @@ public struct PopupSummary: Equatable, Sendable {
 
     public let title: String
     public let usage: Double?
-    public let segments: [Segment]
+    public internal(set) var segments: [Segment]
+    var remainingColor: Color = .lightGray
     public let details: [Detail]
 
     /// All fractions describe a share of the whole, not a percentage of used capacity.

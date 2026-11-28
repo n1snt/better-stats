@@ -48,7 +48,7 @@ import XCTest
                         styleMask: .borderless, backing: .buffered, defer: false)
     let anchor = try #require(host.contentView)
     var visibility: [Bool] = [], settings = 0
-    let popup = PopupController(title: "CPU", onSettings: { settings += 1 },
+    let popup = PopupController(metric: .cpu, onSettings: { settings += 1 },
                                 onVisibilityChanged: { visibility.append($0) })
     popup.update(.init(sections: [.init(title: "Usage history", chart: .init(samples: [5, nil, 10]))]))
     #expect(!popup.isVisible)
@@ -72,7 +72,7 @@ import XCTest
                         styleMask: .borderless, backing: .buffered, defer: false)
     let anchor = try #require(host.contentView)
     var events: [String] = []
-    let popup = PopupController(title: "CPU", onSettings: { events.append("settings") },
+    let popup = PopupController(metric: .cpu, onSettings: { events.append("settings") },
                                 onVisibilityChanged: { events.append($0 ? "opened" : "closed") })
     popup.reduceMotion = { true }
     popup.show(below: anchor)
@@ -90,7 +90,7 @@ import XCTest
                         styleMask: .borderless, backing: .buffered, defer: false)
     let anchor = try #require(host.contentView)
     var visibility: [Bool] = []
-    let popup = PopupController(title: "RAM", onSettings: {}, onVisibilityChanged: { visibility.append($0) })
+    let popup = PopupController(metric: .ram, onSettings: {}, onVisibilityChanged: { visibility.append($0) })
     popup.reduceMotion = { false }
     popup.toggle(below: anchor)
     let first = try #require(NSApp.windows.first { $0.delegate === popup })

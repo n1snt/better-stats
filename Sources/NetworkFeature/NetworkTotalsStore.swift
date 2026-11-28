@@ -19,7 +19,7 @@ struct NetworkTotalsStore {
 
     mutating func invalidate() { accumulator.invalidate() }
 
-    mutating func record(_ counters: InterfaceCounters, on interface: String, at time: UInt64) throws -> NetworkSample {
+    mutating func record(_ counters: InterfaceCounters, on interface: String?, at time: UInt64) throws -> NetworkSample {
         let previous = accumulator.totals
         let sample = try accumulator.record(counters, on: interface, at: time)
         if cache != nil, accumulator.totals != previous || cache?.hasPendingValue == true {

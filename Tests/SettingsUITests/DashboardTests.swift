@@ -1,8 +1,53 @@
-import Foundation
+import SwiftUI
 @testable import SettingsUI
 import XCTest
 
 final class DashboardTests: XCTestCase {
+    @MainActor
+    func testHardwareRowsPreserveValuesAtNarrowAndWideWidths() throws {
+        _ = NSApplication.shared
+        // SwiftUI creates the offscreen AX tree on demand; don't change system accessibility settings.
+        let key = "AXEnhancedUserInterface"
+        let previous = NSApp.perform(NSSelectorFromString("accessibilityAttributeValue:"), with: key)?.takeUnretainedValue()
+        let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+        NSApp.perform(setter, with: true, with: key)
+        defer { NSApp.perform(setter, with: previous, with: key) }
+        // Synthetic Intel Mac with two displays and no available memory reading.
+        let mac = DashboardHardware(model: "MacBookPro15,1", processor: "Intel Core i7", physicalCores: 6, threads: 12)
+        let displays = ["Built-in Retina Display", "External Studio Display"].map {
+            DashboardDisplay(name: $0, sizeMM: nil, pixelWidth: 2560, pixelHeight: 1600, refreshRate: 60)
+        }
+        for width: CGFloat in [300, 520] {
+            let view = NSHostingView(rootView: VStack {
+                DashboardDetails(hardware: mac, displays: displays, compact: width < 430)
+            })
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 820),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = view
+            window.layoutIfNeeded()
+            _ = window.accessibilityChildren()
+            var rows: [String: AnyObject] = [:]
+            var seen = Set<ObjectIdentifier>()
+            func visit(_ node: AnyObject) {
+                guard seen.insert(ObjectIdentifier(node)).inserted else { return }
+                if let label = node.accessibilityLabel?() { rows[label] = node }
+                for child in node.accessibilityChildren?() ?? [] { visit(child as AnyObject) }
+                for child in (node as? NSView)?.subviews ?? [] { visit(child) }
+            }
+            visit(view)
+            for (label, expected) in [("Processor", "Intel Core i7\n6 cores, 12 threads"),
+                                      ("Memory", "Unavailable"),
+                                      ("Display", displays.map(\.description).joined(separator: "\n"))] {
+                let row = try XCTUnwrap(rows[label], label)
+                let value: Any? = row.accessibilityValue?()
+                XCTAssertEqual(value as? String, expected)
+                let frame = try XCTUnwrap(row.accessibilityFrame?())
+                XCTAssertFalse(frame.isEmpty)
+                XCTAssertTrue(window.frame.contains(frame))
+            }
+        }
+    }
+
     func testM1ProHardwarePresentation() {
         // IODeviceTree:/product, hw.perflevel{0,1} and IOAccelerator on the 2021 16-inch test Mac.
         let mac = DashboardHardware(productName: "MacBook Pro (16-inch, 2021)", model: "MacBookPro18,1",

@@ -5,20 +5,30 @@ import AppKit
     public let module: WidgetModule
     public private(set) var style: MenuBarStyle
     public private(set) var color: WidgetColor = .automatic
+    private var moduleColor: WidgetColor = .automatic
+    private var styleColor: WidgetColor?
 
     private var measurement: WidgetMeasurement?
+    private let defaults: UserDefaults
+    private var options: Set<WidgetOption> = []
+    private var palette = WidgetChartPalette()
+    private var ramFormat: RAMWidgetText.Format?
+    private var activity: WidgetActivityHistory?
+    private var chartOptions: ChartWidgetOptions?
     private var face: WidgetFace = .mini("—")
     private var foreground = NSColor.labelColor
     private var width: CGFloat = 0
     private lazy var chart = HistoryChartView()
-    private lazy var icon: NSImageView = {
+    private lazy var icon: WidgetIconView = {
         let image = NSImage(systemSymbolName: module.symbol, accessibilityDescription: nil)
         let alternate: String? = switch module {
         case .cpu: "cpu"
         case .sensors: "thermometer.sun"
-        case .ram, .network: nil
+        case .bluetooth: "scale.3d"
+        case .battery: "battery.100percent"
+        default: nil
         }
-        let view = NSImageView()
+        let view = WidgetIconView()
         view.image = image ?? alternate.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         view.symbolConfiguration = .init(pointSize: 14, weight: .regular)
         view.imageScaling = .scaleNone
@@ -26,8 +36,9 @@ import AppKit
         return view
     }()
 
-    public init(module: WidgetModule, style: MenuBarStyle? = nil) {
+    public init(module: WidgetModule, style: MenuBarStyle? = nil, defaults: UserDefaults = .standard) {
         self.module = module
+        self.defaults = defaults
         self.style = style.flatMap { module.styles.contains($0) ? $0 : nil } ?? module.defaultStyle
         super.init(frame: .zero)
         setAccessibilityElement(true)
@@ -52,87 +63,87 @@ import AppKit
 
     /// Applies immediately without sampling or resetting chart history.
     @discardableResult public func setColor(_ color: WidgetColor) -> Bool {
-        guard color != self.color, WidgetColor.options(for: module).contains(color) else { return false }
-        self.color = color
-        _ = present()
+        guard moduleColor != color, WidgetColor.options(for: module).contains(color) else { return false }
+        moduleColor = color
+        guard styleColor == nil else { return false }
+        self.color = moduleColor
+        _ = present(force: true)
+        return true
+    }
+
+    @discardableResult public func reloadAppearance() -> Bool {
+        guard readAppearance() else { return false }
+        return present(force: true)
+    }
+
+    @discardableResult private func readAppearance() -> Bool {
+        let next = WidgetOption.enabled(for: module, style: style, in: defaults)
+        let override = WidgetColor.override(for: module, style: style, in: defaults)
+        let chartPalette = WidgetChartPalette(module: module, style: style, defaults: defaults)
+        let trace = ChartWidgetOptions(module: module, style: style, defaults: defaults)
+        let format = module == .ram && style == .text
+            ? RAMWidgetText.Format(defaults.string(forKey: RAMWidgetText.key) ?? RAMWidgetText.defaultFormat) : nil
+        guard next != options || override != styleColor || chartPalette != palette || format != ramFormat || trace != chartOptions else { return false }
+        chartOptions = trace
+        if let trace {
+            if style == .lineChart { chart.resize(to: trace.count) }
+            else { activity?.resize(to: trace.count) }
+        }
+        options = next
+        palette = chartPalette
+        ramFormat = format
+        styleColor = override
+        color = override ?? moduleColor
         return true
     }
 
     /// A failed read is nil (not zero). Returns true only if the visible widget changed.
     @discardableResult public func update(_ sample: WidgetMeasurement?) -> Bool {
         guard sample == nil || sample?.module == module else { return false }
-        if style != .lineChart, sample == measurement { return false }
+        if style != .lineChart && style != .networkChart, sample == measurement { return false }
         measurement = sample
+        if style == .icon, module == .sensors { updateFan() }
         if (style == .icon || style == .label), color != .utilization && color != .pressure { return false }
-        let plotChanged = style == .lineChart && chart.append(usage)
-        if plotChanged { setAccessibilityValue(spokenValue) }
+        let plotChanged: Bool = switch style {
+        case .lineChart: chart.append(sample?.usage)
+        case .networkChart: activity?.append(sample?.rates ?? WidgetRates()) ?? false
+        default: false
+        }
+        if plotChanged {
+            setAccessibilityValue(spokenValue)
+            if style == .networkChart { needsDisplay = true }
+        }
         return present() || plotChanged
     }
 
     private func applyStyle() {
+        readAppearance()
+        activity = nil
         if face == .line { chart.removeFromSuperview() }
         if face == .icon { icon.removeFromSuperview() }
         if style == .lineChart {
             chart.reset()
-            chart.append(usage)
+            chart.append(measurement?.usage)
             addSubview(chart)
+        } else if style == .networkChart {
+            activity = WidgetActivityHistory(capacity: chartOptions?.count ?? 60)
+            _ = activity?.append(measurement?.rates ?? WidgetRates())
         } else if style == .icon {
             addSubview(icon)
         }
         _ = present(force: true)
     }
 
-    private var usage: Double? {
-        switch measurement {
-        case .cpu(let value), .ram(let value, _): (0...1).contains(value) ? value : nil
-        default: nil
-        }
-    }
-
-    private func presentation(tint: NSColor) -> WidgetFace {
-        switch style {
-        case .mini:
-            if case .sensors(let selected, _) = measurement { return .mini(selected ?? "—") }
-            return .mini(usage.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
-        case .speed:
-            guard case .network(let up, let down) = measurement else { return .speed("—", .labelColor, "—", .labelColor) }
-            func arrowColor(_ value: Double, _ automatic: NSColor) -> NSColor {
-                guard value.isFinite && value >= 1024 else { return .labelColor }
-                return color == .automatic ? automatic : tint
-            }
-            return .speed(Self.speed(up), arrowColor(up, .systemRed), Self.speed(down), arrowColor(down, .systemBlue))
-        case .stack:
-            guard case .sensors(_, let values) = measurement, !values.isEmpty else { return .stack(["—"]) }
-            return .stack(values)
-        case .lineChart: return .line
-        case .label: return .label
-        case .icon: return .icon
-        }
-    }
-
-    private static func speed(_ bytes: Double) -> String {
-        guard bytes.isFinite, bytes >= 0 else { return "—" }
-        switch bytes {
-        case ..<1e3: return "0 KB/s"
-        case ..<1e6: return String(format: "%.0f KB/s", bytes / 1e3)
-        case ..<1e8: return String(format: "%.1f MB/s", bytes / 1e6)
-        case ..<1e9: return String(format: "%.0f MB/s", bytes / 1e6)
-        case ..<1e12: return String(format: "%.1f GB/s", bytes / 1e9)
-        default: return String(format: "%.1f TB/s", bytes / 1e12)
-        }
-    }
-
     private func present(force: Bool = false) -> Bool {
-        var pressure: WidgetPressure?
-        if case .ram(_, let level) = measurement { pressure = level }
-        let tint = color.foreground(for: style, usage: usage, pressure: pressure)
-        let next = presentation(tint: tint)
+        let tint = color.foreground(for: style, usage: measurement?.usage, pressure: measurement?.pressure,
+                                    boxed: options.contains(.box) && !options.contains(.frame), module: module)
+        let next = style.face(for: module, sample: measurement, options: options, tint: tint, automatic: color == .automatic, ramFormat: ramFormat)
         let faceChanged = next != face
         guard force || faceChanged || tint != foreground else { return false }
         face = next
         foreground = tint
         if force || faceChanged {
-            let nextWidth = face.width(module: module, iconWidth: iconWidth)
+            let nextWidth = face.width(module: module, iconWidth: iconWidth, options: options, chartCount: chartOptions?.count ?? 60)
             if nextWidth != width {
                 width = nextWidth
                 invalidateIntrinsicContentSize()
@@ -141,14 +152,29 @@ import AppKit
         setAccessibilityValue(spokenValue)
         switch face {
         case .line:
-            chart.boxColor = color == .utilization ? .textBackgroundColor : .labelColor
+            chart.boxColor = !options.contains(.box) || options.contains(.frame) ? .clear : color == .utilization ? .textBackgroundColor : .labelColor
             chart.strokeColor = tint
-        case .icon: icon.contentTintColor = tint
+            chart.scale = chartOptions?.scale ?? .none
+            chart.options = options
+            chart.valueColor = options.contains(.valueColor)
+                ? color.foreground(for: style, usage: measurement?.usage, pressure: measurement?.pressure, boxed: false, module: module) : .labelColor
+            chart.needsDisplay = true
+        case .icon:
+            icon.contentTintColor = tint
+            if module == .sensors { updateFan() }
         default: break
         }
         if force { needsLayout = true }
         needsDisplay = true
         return true
+    }
+
+    private func updateFan() {
+        if options.contains(.animation), case let .sensors(_, _, fans) = measurement {
+            icon.setFanRunning(fans.contains { $0.map { (0...1).contains($0) && $0 > 0 } == true })
+        } else {
+            icon.setFanRunning(false)
+        }
     }
 
     private var iconWidth: CGFloat {
@@ -158,18 +184,26 @@ import AppKit
 
     public var displayText: String {
         switch face {
-        case .mini(let value): value
-        case .speed(let up, _, let down, _): "Upload \(up), download \(down)"
-        case .stack(let values): values.joined(separator: ", ")
-        case .line: chart.displayText
-        case .label, .icon: module.rawValue
+        case .mini(let value), .text(let value): return value
+        case .speed(let up, _, let down, _):
+            return module == .disk ? "Write \(up), read \(down)" : "Upload \(up), download \(down)"
+        case .activity:
+            let (up, down) = measurement?.rateText ?? ("—", "—")
+            return module == .disk ? "Write \(up), read \(down)" : "Upload \(up), download \(down)"
+        case .memory(let free, let used): return "Free \(free), used \(used)"
+        case .gauge(let gauge): return gauge.value
+        case .stack(let values): return values.joined(separator: ", ")
+        case .line: return chart.displayText
+        case .label, .icon: return module.rawValue
         }
     }
 
     public var spokenValue: String {
-        let text = displayText
-        let spoken = text == "—" ? "Unavailable" : text
-        guard color == .pressure, case let .ram(_, pressure?) = measurement else { return spoken }
+        let text: String
+        if case let .gauge(gauge) = face { text = gauge.spoken(for: module) }
+        else { text = displayText }
+        let spoken = text.replacingOccurrences(of: "—", with: "Unavailable")
+        guard color == .pressure, let pressure = measurement?.pressure else { return spoken }
         let level: String = switch pressure {
         case .normal: "normal"
         case .warning: "warning"
@@ -182,12 +216,23 @@ import AppKit
 
     public override func layout() {
         super.layout()
-        if face == .line { chart.frame = bounds.insetBy(dx: WidgetFace.inset, dy: 0) }
+        if face == .line { chart.frame = chartBounds }
         if face == .icon { icon.frame = bounds }
     }
 
     public override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        face.draw(module: module, in: bounds, tint: foreground)
+        if let chartOptions {
+            if options.contains(.label) { WidgetFace.drawLabel(module, x: WidgetFace.inset + 3, y: bounds.midY, tint: .labelColor) }
+            activity?.draw(in: chartBounds, tint: foreground, automatic: color == .automatic, options: options, chart: chartOptions)
+        } else {
+            face.draw(module: module, in: bounds, tint: foreground, automatic: color == .automatic, options: options, palette: palette)
+        }
+    }
+
+    private var chartBounds: NSRect {
+        var rect = bounds.insetBy(dx: WidgetFace.inset, dy: 0)
+        if options.contains(.label) { rect.origin.x += 9; rect.size.width -= 9 }
+        return rect
     }
 }

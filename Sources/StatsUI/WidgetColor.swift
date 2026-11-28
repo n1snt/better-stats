@@ -7,7 +7,7 @@ public enum WidgetColor: String, CaseIterable, Sendable {
     public static func options(for module: WidgetModule) -> [WidgetColor] {
         allCases.filter {
             switch $0 {
-            case .utilization: module == .cpu || module == .ram
+            case .utilization: [.cpu, .ram, .gpu, .disk, .battery].contains(module)
             case .pressure: module == .ram
             default: true
             }
@@ -34,15 +34,32 @@ public enum WidgetColor: String, CaseIterable, Sendable {
         defaults.set(rawValue, forKey: "\(module.rawValue)_widgetColor")
     }
 
-    @MainActor func foreground(for style: MenuBarStyle, usage: Double?, pressure: WidgetPressure?) -> NSColor {
+    public static func overrideKey(module: WidgetModule, style: MenuBarStyle) -> String {
+        "\(module.rawValue)_\(style.rawValue)_widgetInk"
+    }
+
+    static func override(for module: WidgetModule, style: MenuBarStyle, in defaults: UserDefaults) -> Self? {
+        guard let raw = defaults.string(forKey: overrideKey(module: module, style: style)),
+              let color = Self(rawValue: raw), options(for: module).contains(color) else { return nil }
+        return color
+    }
+
+    @MainActor func foreground(for style: MenuBarStyle, usage: Double?, pressure: WidgetPressure?,
+                               boxed: Bool = true, module: WidgetModule? = nil) -> NSColor {
         // Stats' boxed chart uses the inverse monochrome color for its trace.
-        let neutral: NSColor = style == .lineChart ? .textBackgroundColor : .labelColor
+        let neutral: NSColor = boxed && [.lineChart, .barChart, .networkChart].contains(style) ? .textBackgroundColor : .labelColor
         switch self {
-        case .automatic: return style == .lineChart ? .controlAccentColor : neutral
+        case .automatic: return [.lineChart, .barChart].contains(style) ? .controlAccentColor : neutral
         case .monochrome: return neutral
         case .accent: return .controlAccentColor
         case .utilization:
             guard let usage, (0...1).contains(usage) else { return .labelColor }
+            if module == .battery {
+                return usage <= 0.15 ? UtilizationPalette.high : usage <= 0.3 ? UtilizationPalette.medium : UtilizationPalette.low
+            }
+            if style == .barChart, module == .ram {
+                return usage <= 0.8 ? UtilizationPalette.low : usage <= 0.95 ? UtilizationPalette.medium : UtilizationPalette.high
+            }
             switch usage {
             case ...0.6: return UtilizationPalette.low
             case ...0.8: return UtilizationPalette.medium

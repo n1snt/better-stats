@@ -2,9 +2,9 @@
 
 # Better Stats
 
-Better Stats is a native Mac menu bar monitor built to be a **lighter, faster alternative to [Stats](https://github.com/exelban/stats)**. It focuses on four things: CPU, memory, network traffic, and hardware sensors. Click any reading to see its history and details.
+Better Stats is a native Mac menu bar monitor built to be a **lighter, faster alternative to [Stats](https://github.com/exelban/stats)**. Monitor CPU, GPU, RAM, disks, sensors, network traffic, battery and Bluetooth devices, or add a world clock. Choose which readings belong in your menu bar and click one for details.
 
-**Version 1.0.2** · macOS 12 and later · Apple silicon and Intel
+[Latest release](https://github.com/n1snt/better-stats/releases/latest) · macOS 12 and later · Apple silicon and Intel
 
 ## How much lighter?
 
@@ -20,6 +20,12 @@ On an M1 Pro, Better Stats 1.0.1 used **about 45% less RAM and 16–24% less CPU
 During the first 10 seconds after launch, Better Stats also used **42–44% less CPU time**. That measures startup work; launch speed and click-to-popup latency weren’t timed. [See the benchmark for individual trials, wakeups, and test conditions.](docs/benchmark.md)
 
 ## Widgets
+
+In a module’s settings, click widget previews to add or remove them. **Widgets** lets you change their appearance and order. Under **Popup → Visible sections**, turn individual sections on or off: for example, keep CPU usage history but hide per-core usage, average load, or top processes. Each module remembers its own choices.
+
+| Widget appearance and order | Popup section visibility |
+| :---: | :---: |
+| [<img src="docs/screenshots/widget-settings.png" width="360" alt="RAM Widgets settings with multiple active styles">](docs/screenshots/widget-settings.png) | [<img src="docs/screenshots/module-settings.png" width="360" alt="CPU Popup settings with independent section switches">](docs/screenshots/module-settings.png) |
 
 | CPU | RAM |
 | :---: | :---: |

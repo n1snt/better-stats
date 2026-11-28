@@ -23,17 +23,13 @@ final class HistoryView: NSView {
         NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
         guard let chart, area.width > 0, area.height > 0 else { return }
         guard let range = chart.plotRange else { return }
-        let bottom = range.lowerBound
-        let top = range.upperBound
-        // Scale first so even two opposite finite extremes have a finite span.
-        let scale = max(abs(bottom), abs(top))
         let step = area.width / CGFloat(max(1, chart.capacity - 1))
         let path = NSBezierPath()
-        NSColor.controlAccentColor.set()
+        chart.color.nsColor.set()
         var connected = false
         for (index, value) in chart.samples.enumerated() {
             guard let value else { connected = false; continue }
-            let fraction = scale == 0 ? 0 : (value / scale - bottom / scale) / (top / scale - bottom / scale)
+            let fraction = chart.heightFraction(value, in: range)
             let x = area.maxX - CGFloat(chart.samples.count - 1 - index) * step
             let y = area.minY + fraction * area.height
             let point = NSPoint(x: x, y: y)

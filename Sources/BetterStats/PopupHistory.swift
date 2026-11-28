@@ -8,7 +8,7 @@ struct PopupHistory {
     private struct Point {
         let first, second: Double?
     }
-    let capacity: Int
+    private(set) var capacity: Int
     private var points: [Point] = []
     private var next = 0
     private var sensorKey: String?
@@ -21,6 +21,12 @@ struct PopupHistory {
         case .cpu(let sample): append(sample.totalUsage * 100)
         case .ram(let sample): append(sample.usage * 100)
         case .network(let sample): append(sample.receivedBytesPerSecond, sample.sentBytesPerSecond)
+        case .module(let sample):
+            switch sample.metric {
+            case .disk: append(sample.readRate, sample.writeRate)
+            case .gpu, .battery: append(sample.fraction.map { $0 * 100 })
+            default: break
+            }
         case .sensors(let sample):
             if let sensor = sample.selected, sensor.key != sensorKey || sensor.unit != sensorUnit {
                 points.removeAll(keepingCapacity: true)
@@ -35,6 +41,16 @@ struct PopupHistory {
 
     mutating func gap() { append(nil) }
 
+    mutating func resize(to requestedCapacity: Int) {
+        let newCapacity = min(1024, max(1, requestedCapacity))
+        guard capacity != newCapacity else { return }
+        let offset = points.count == capacity ? next : 0
+        let retained = points.indices.suffix(newCapacity).map { points[($0 + offset) % capacity] }
+        capacity = newCapacity
+        points = retained
+        next = retained.count % newCapacity
+    }
+
     private mutating func append(_ first: Double?, _ second: Double? = nil) {
         let point = Point(first: first, second: second)
         if points.count < capacity { points.append(point) } else { points[next] = point }
@@ -47,16 +63,10 @@ struct PopupHistory {
             let point = points[(index + offset) % capacity]
             return (second ? point.second : point.first).map(convert)
         }
-        return PopupChart(samples: samples, capacity: capacity, unit: unit)
+        return PopupChart(samples: samples, capacity: capacity, unit: unit, secondary: second)
     }
 
     static func capacity(for metric: Metric, defaults: UserDefaults = .standard) -> Int {
-        switch metric {
-        case .sensors: return 120
-        default:
-            let suffix = metric == .network ? "chartHistory" : "lineChartHistory"
-            let configured = defaults.integer(forKey: "\(metric.rawValue)_\(suffix)")
-            return configured > 0 ? min(1024, configured) : 180
-        }
+        PopupPreferences.capacity(for: metric, defaults: defaults)
     }
 }

@@ -10,18 +10,39 @@ func networkSections(_ sample: NetworkSample?, history: PopupHistory, units: Pop
         if let value = Int64(exactly: count) { return ByteCountFormatter.string(fromByteCount: value, countStyle: .file) }
         return "\(count.formatted()) B"
     }
-    return [
+    let chartUnit = units.bits ? " b/s" : " B/s"
+    let convert: (Double) -> Double = { units.bits ? $0 * 8 : $0 }
+    var sections = [
         PopupSection(title: "Bandwidth", rows: [
             PopupRow("Downloading", sample.flatMap { units.speed($0.receivedBytesPerSecond) }),
             PopupRow("Uploading", sample.flatMap { units.speed($0.sentBytesPerSecond) })
         ]),
-        PopupSection(title: "Download history", chart: history.chart(unit: " B/s")),
-        PopupSection(title: "Upload history", chart: history.chart(unit: " B/s", second: true)),
+        PopupSection(title: "Download history", chart: history.chart(unit: chartUnit, convert: convert)),
+        PopupSection(title: "Upload history", chart: history.chart(unit: chartUnit, second: true, convert: convert)),
         PopupSection(title: "Interface", rows: [
             PopupRow("Interface", sample?.interfaceName),
             PopupRow("Total upload", bytes(sample?.totalSentBytes)), PopupRow("Total download", bytes(sample?.totalReceivedBytes))
         ])
     ]
+    if let latency = sample?.latencyHistory {
+        sections.append(PopupSection(title: "Connectivity history", chart: PopupChart(samples: latency, capacity: 120, unit: " ms")))
+    }
+    switch sample?.topProcesses {
+    case .collecting:
+        sections.append(.loading(title: "Top processes", message: "Collecting network traffic…"))
+    case .unavailable:
+        sections.append(PopupSection(title: "Top processes", rows: [PopupRow("Network process list unavailable", nil)]))
+    case let .measured(processes):
+        let rows = processes.map { process in
+            let speeds = units.speed(process.receivedBytesPerSecond).flatMap { down in
+                units.speed(process.sentBytesPerSecond).map { "↓ \(down)   ↑ \($0)" }
+            }
+            return PopupRow(process.name, speeds, processID: process.pid)
+        }
+        sections.append(PopupSection(title: "Top processes", rows: rows.isEmpty ? [PopupRow("No processes", nil)] : rows))
+    default: break
+    }
+    return sections
 }
 
 func sensorSections(_ sample: SensorsSample?, history: PopupHistory, units: PopupUnits, showGroups: Bool = true) -> [PopupSection] {
@@ -34,7 +55,7 @@ func sensorSections(_ sample: SensorsSample?, history: PopupHistory, units: Popu
     }
     var sections = [PopupSection(title: sensor?.name ?? "Selected sensor", rows: [
         PopupRow("Reading", sensor.flatMap(units.sensor))
-    ], chart: chart)]
+    ], chart: chart, visibilityTitle: "Selected sensor")]
     guard showGroups else { return sections }
     let groups: [(SensorUnit, String)] = [(.rpm, "Fans"), (.celsius, "Temperature"), (.volts, "Voltage"),
                                           (.amperes, "Current"), (.watts, "Power"), (.wattHours, "Energy")]

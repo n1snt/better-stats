@@ -3,15 +3,17 @@ import MonitoringCore
 import PopupUI
 import Testing
 @testable import BetterStats
+@testable import CPUFeature
 @testable import SensorsFeature
 
 // Fixed, synthetic reads. Stats has process parser fixtures (Tests/RAM.swift), but no popup-loading tests.
 @MainActor private struct PopupFixture {
-    let popups = ModulePopups(settings: { _ in })
+    let popups: ModulePopups
     let host: NSWindow
     let button: NSStatusBarButton
 
-    init() throws {
+    init(defaults: UserDefaults = .standard) throws {
+        popups = ModulePopups(defaults: defaults, settings: { _ in })
         _ = NSApplication.shared
         let screen = try #require(NSScreen.main)
         host = NSWindow(contentRect: NSRect(x: screen.frame.midX, y: screen.frame.midY, width: 30, height: 22),
@@ -26,6 +28,30 @@ import Testing
         let panel = try #require(NSApp.windows.first { $0.delegate === controller })
         return try #require(panel.contentView?.all(NSScrollView.self).first?.documentView)
     }
+}
+
+@Test @MainActor func sectionVisibilitySurvivesReopenAndIsIndependentPerModule() throws {
+    let name = "tests.popup-sections.\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let fixture = try PopupFixture(defaults: defaults)
+    let hidden = ["Average load", "Per-core usage", "Top processes", "Summary"]
+    defaults.set(hidden, forKey: Metric.cpu.hiddenSectionsKey)
+    let cpu = try fixture.open(.cpu, limit: 3)
+    #expect(!cpu.labels.contains("Average load") && !cpu.labels.contains("Top processes"))
+    #expect(cpu.labels.contains("Usage history"))
+    defaults.removeObject(forKey: Metric.cpu.hiddenSectionsKey)
+    fixture.popups.refreshDisplayPreferences()
+    #expect(cpu.labels.contains("Average load") && cpu.labels.contains("Top processes"))
+    defaults.set(Metric.cpu.popupSections, forKey: Metric.cpu.hiddenSectionsKey)
+    fixture.popups.refreshDisplayPreferences()
+    #expect(cpu.labels.contains("No visible sections"))
+    fixture.popups.closeDisabled([])
+    let reopened = try fixture.open(.cpu, limit: 3)
+    #expect(reopened.labels.contains("No visible sections"))
+    let ram = try fixture.open(.ram, limit: 3)
+    #expect(ram.labels.contains("Swap") && ram.labels.contains("Top processes"))
+    fixture.popups.closeDisabled([])
 }
 
 @MainActor private extension NSView {
@@ -84,7 +110,8 @@ import Testing
     #expect(detail("Temperature") == "Unavailable")
     #if arch(arm64)
     #expect(detail("Frequency") == "Loading…")
-    popups.update(reading, details: .init(temperatureCelsius: nil, frequency: .measured(2400), limits: nil))
+    let frequencies = CPUFrequencySample(valueMHz: 2400, eCoreMHz: nil, pCoreMHz: 2400, sCoreMHz: nil)
+    popups.update(reading, details: .init(temperatureCelsius: nil, frequency: .measured(frequencies), limits: nil))
     #expect(detail("Frequency") == "2400 MHz")
     popups.update(reading, details: .init(temperatureCelsius: nil, frequency: .measured(nil), limits: nil))
     #expect(detail("Frequency") == "Unavailable")

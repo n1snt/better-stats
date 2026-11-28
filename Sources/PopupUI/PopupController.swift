@@ -1,8 +1,11 @@
 import AppKit
+import MonitoringCore
 
 @MainActor
 public final class PopupController: NSObject, NSWindowDelegate {
-    private let title: String
+    private let defaults: UserDefaults
+    private var preferences: PopupPreferences
+    private var title: String { preferences.metric.rawValue }
     private let onSettings: () -> Void
     private let onVisibilityChanged: (Bool) -> Void
     private var model = PopupModel(sections: [])
@@ -16,18 +19,33 @@ public final class PopupController: NSObject, NSWindowDelegate {
     public private(set) var isPinned = false
     public var isVisible: Bool { panel != nil }
 
-    public init(title: String, onSettings: @escaping () -> Void,
+    public init(metric: Metric, defaults: UserDefaults = .standard, onSettings: @escaping () -> Void,
                 onVisibilityChanged: @escaping (Bool) -> Void = { _ in }) {
-        self.title = title
+        self.defaults = defaults
+        self.preferences = PopupPreferences(metric, defaults: defaults)
         self.onSettings = onSettings
         self.onVisibilityChanged = onVisibilityChanged
     }
 
     public func update(_ model: PopupModel) {
         self.model = model
+        render()
+    }
+
+    /// Reapply settings to the last snapshot. This never invokes a reader or appends history.
+    public func refreshPreferences() {
+        let next = PopupPreferences(preferences.metric, defaults: defaults)
+        guard next != preferences else { return }
+        let pinChanged = preferences.openPinned != next.openPinned
+        preferences = next
+        if pinChanged && isVisible { setPinned(next.openPinned) }
+        render()
+    }
+
+    private func render() {
         guard let panel, let body else { return }
         let height = body.frame.height
-        body.update(model)
+        body.update(model.applying(preferences))
         if height != body.frame.height, let screen = panel.screen {
             layout(at: NSPoint(x: panel.frame.midX, y: panel.frame.maxY), in: screen.visibleFrame)
         }
@@ -68,6 +86,7 @@ public final class PopupController: NSObject, NSWindowDelegate {
         let header = PopupHeader(title: title, target: self, width: width - 2 * PopupBody.gutter)
         header.pinBeforeDragging = { [weak self] in self?.setPinned(true) }
         self.header = header
+        setPinned(preferences.openPinned)
         let headerSurface: NSView
         if #available(macOS 26, *) {
             let glass = NSGlassEffectView(frame: header.frame)
@@ -87,7 +106,7 @@ public final class PopupController: NSObject, NSWindowDelegate {
         scroll.scrollerStyle = .overlay
         surface.addSubview(scroll)
         let body = PopupBody()
-        body.update(model)
+        body.update(model.applying(preferences))
         scroll.documentView = body
         self.scroll = scroll
         self.body = body

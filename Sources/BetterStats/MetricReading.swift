@@ -9,6 +9,7 @@ enum MetricReading: Sendable {
     case ram(RAMSample)
     case network(NetworkSample)
     case sensors(SensorsSample)
+    case module(ModuleSample)
     case unavailable(Metric, String)
 
     var metric: Metric {
@@ -17,6 +18,7 @@ enum MetricReading: Sendable {
         case .ram: .ram
         case .network: .network
         case .sensors: .sensors
+        case let .module(sample): sample.metric
         case let .unavailable(metric, _): metric
         }
     }

@@ -9,55 +9,24 @@ public struct DashboardView: View {
     public init() {}
 
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                VStack(spacing: 3) {
-                    if let image = NSImage(named: NSImage.computerName) {
-                        Image(nsImage: image)
-                            .resizable().interpolation(.high).scaledToFit()
-                            .frame(width: 140, height: 140)
-                            .accessibilityHidden(true)
+        GeometryReader { geometry in
+            let compact = geometry.size.width < 430
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    identity
+                    if let hardware {
+                        DashboardDetails(hardware: hardware, displays: displays, compact: compact)
+                    } else {
+                        ProgressView("Reading hardware…").controlSize(.small)
                     }
-                    Text(hardware?.title ?? "Mac")
-                        .font(.system(size: 17, weight: .semibold))
-                        .accessibilityAddTraits(.isHeader)
-                    Text(hardware?.osDescription ?? "macOS")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
                 }
-                if let hardware {
-                    GroupBox {
-                        VStack(spacing: 0) {
-                            row("Processor", hardware.processorDescription)
-                            Divider()
-                            row("Memory", hardware.memoryDescription)
-                            Divider()
-                            row("Graphics", hardware.graphics.map(\.description).joined(separator: "\n"))
-                            Divider()
-                            row("Disks", hardware.disks.map(\.description).joined(separator: "\n"))
-                            Divider()
-                            row("Display", displays.map(\.description).joined(separator: "\n"))
-                        }
-                    }
-                    GroupBox {
-                        VStack(spacing: 0) {
-                            row("Model identifier", hardware.model)
-                            if let year = hardware.modelYear {
-                                Divider()
-                                row("Model year", year)
-                            }
-                        }
-                    }
-                    GroupBox { row("Uptime", hardware.uptimeDescription) }
-                } else {
-                    ProgressView("Reading hardware…").controlSize(.small)
-                }
+                .textSelection(.enabled)
+                .frame(maxWidth: 660, alignment: .leading)
+                .padding(.horizontal, compact ? 16 : 24)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity)
             }
-            .textSelection(.enabled)
-            .frame(maxWidth: 640)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-            .frame(maxWidth: .infinity)
         }
         .background(DashboardWindowVisibility(visible: $visible).accessibilityHidden(true).allowsHitTesting(false))
         .task(id: visible) {
@@ -68,20 +37,23 @@ public struct DashboardView: View {
         }
     }
 
-    private func row(_ label: String, _ value: String?) -> some View {
-        let description = value.flatMap { $0.isEmpty ? nil : $0 } ?? "Unavailable"
-        return HStack(spacing: 12) {
-            Text(label).fixedSize(horizontal: true, vertical: false)
-            Spacer(minLength: 0)
-            Text(description).multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
+    private var identity: some View {
+        HStack(spacing: 14) {
+            if let image = NSImage(named: NSImage.computerName) {
+                Image(nsImage: image)
+                    .resizable().interpolation(.high).scaledToFit()
+                    .frame(width: 76, height: 72)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(hardware?.title ?? "Mac")
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(hardware?.osDescription ?? "macOS")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 12))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 8)
-        .frame(minHeight: 32)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(description)
     }
 }

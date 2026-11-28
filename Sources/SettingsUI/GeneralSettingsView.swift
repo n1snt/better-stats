@@ -54,6 +54,7 @@ public struct GeneralSettingsView: View {
                     Divider()
                     toggle("Combined modules", model.combinedModules, GeneralSettingsAction.combinedModules)
                 }
+                if model.combinedModules { CombinedModuleSettings() }
                 SettingsSection(title: "Settings backup") {
                     SettingsRow(title: "Export settings") { Button("Export…") { send(.export) } }
                     Divider()

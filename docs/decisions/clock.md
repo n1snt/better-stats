@@ -1,0 +1,9 @@
+# Clock
+
+The menu and popup use the same sampled instant. Each saved clock has its own name, date format, calendar and time zone. Menu order and visibility are independent of popup order and visibility. The initial clock uses local time and `yyyy-MM-dd HH:mm:ss`, as in Stats `Modules/Clock/main.swift` at `d57b39d`.
+
+The shared sampler drives digital and analog time. The reader observes preferences and locale/time-zone changes, rather than decoding settings every second. It skips hidden popup clocks. The popup uses the system calendar’s first weekday and week numbers; navigating months is local to the open view. Today returns to the sampled date, clicking a day copies its localized date, and double-clicking opens Calendar. Clock faces use the same instant as their time-zone and weekday labels, without a second timer.
+
+Network time is off by default. When enabled, a visible time consumer can trigger one UDP query to `pool.ntp.org` per minute. A request times out after two seconds. A matching, synchronized response supplies the clock’s time; samples advance that time with a sleep-aware monotonic clock for at most two minutes. Without a valid response, the network clock is unavailable, not silently replaced by system time. Disabling the module releases the connection. This is unauthenticated network time for display only; it never sets the Mac’s date.
+
+`Clock_list` contains a JSON array of `SavedClock` values as `Data`. Import validates its size, IDs, names, formats, zones, calendars and popup indices. `Clock_ntpSync` and `Clock_calendarWeekNumbers` are booleans. Until an explicit section visibility choice is saved, `Clock_calendar` is honored for compatibility. There is one Calendar visibility switch, under Visible sections. No network reply, offset or current time is saved.

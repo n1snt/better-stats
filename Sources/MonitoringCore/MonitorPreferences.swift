@@ -18,7 +18,14 @@ public final class MonitorPreferences {
     }
 
     public func interval(for metric: Metric) -> SampleInterval {
-        SampleInterval(rawValue: defaults.integer(forKey: "\(metric.rawValue)_updateInterval")) ?? .one
+        if let interval = SampleInterval(rawValue: defaults.integer(forKey: "\(metric.rawValue)_updateInterval")) {
+            return interval
+        }
+        switch metric {
+        case .disk: return .ten
+        case .battery, .bluetooth: return .fifteen
+        default: return .one
+        }
     }
 
     public func setInterval(_ value: SampleInterval, for metric: Metric) {

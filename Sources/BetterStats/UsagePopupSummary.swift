@@ -5,7 +5,22 @@ import RAMFeature
 
 struct CPUDetails: Sendable {
     enum Frequency: Sendable {
-        case collecting, measured(Double?)
+        case collecting, measured(CPUFrequencySample?)
+
+        func text(for cluster: CPUCluster? = nil) -> String? {
+            switch self {
+            case .collecting: return "Loading…"
+            case let .measured(sample):
+                let mhz: Double? = switch cluster {
+                case .efficiency: sample?.eCoreMHz
+                case .performance: sample?.pCoreMHz
+                case .super: sample?.sCoreMHz
+                case nil: sample?.valueMHz
+                }
+                guard let mhz, mhz > 0, let rounded = Int(exactly: mhz.rounded()) else { return nil }
+                return "\(rounded) MHz"
+            }
+        }
     }
 
     let temperatureCelsius: Double?
@@ -22,10 +37,7 @@ func cpuSummary(_ sample: CPUSample?, details: CPUDetails?, units: PopupUnits, u
     }
     var rows: [PopupSummary.Detail] = [.init("thermometer", "Temperature", details == nil ? "Loading…" : temperature)]
     #if arch(arm64)
-    let frequency: String? = switch details?.frequency {
-    case nil, .collecting: "Loading…"
-    case let .measured(mhz): mhz.map { "\(Int($0.rounded())) MHz" }
-    }
+    let frequency = (details?.frequency ?? .collecting).text()
     rows.append(.init("waveform.path.ecg", "Frequency", frequency))
     #endif
     rows.append(.init("clock", "Uptime", uptime))

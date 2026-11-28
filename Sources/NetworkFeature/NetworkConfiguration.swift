@@ -8,6 +8,8 @@ public struct NetworkConfiguration: Sendable, Equatable {
         /// BSD name used by NetworkReader.selectInterface(_:).
         public let id: String
         public let name: String
+        public internal(set) var type: String?
+        public internal(set) var hardwareAddress: String?
     }
 
     public enum Address: Sendable, Equatable, CustomStringConvertible {
@@ -21,7 +23,7 @@ public struct NetworkConfiguration: Sendable, Equatable {
             }
         }
 
-        fileprivate init?(_ text: String) {
+        init?(_ text: String) {
             guard !text.utf8.contains(0) else { return nil }
             var v4 = in_addr()
             if inet_pton(AF_INET, text, &v4) == 1, let address = IPv4Address(text) {
@@ -54,7 +56,9 @@ public struct NetworkConfiguration: Sendable, Equatable {
         let primary = NetworkInterface.primary(in: store)
         let interfaces = systemInterfaces.compactMap { device -> Interface? in
             guard let id = SCNetworkInterfaceGetBSDName(device) as String? else { return nil }
-            return Interface(id: id, name: SCNetworkInterfaceGetLocalizedDisplayName(device) as String? ?? id)
+            return Interface(id: id, name: SCNetworkInterfaceGetLocalizedDisplayName(device) as String? ?? id,
+                             type: SCNetworkInterfaceGetInterfaceType(device) as String?,
+                             hardwareAddress: SCNetworkInterfaceGetHardwareAddressString(device) as String?)
         }
         let selected = manual ?? primary
         // Only real interface names may be inserted into dynamic store keys.

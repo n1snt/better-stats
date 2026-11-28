@@ -17,8 +17,52 @@ private final class FakeSMC: SensorSource {
 }
 
 final class SensorsReaderTests: XCTestCase {
+    func testSettingsInventoryDoesNotReadSensorsAndDoesNotIncludeMissingSelection() throws {
+        let smc = FakeSMC(), reader = smc.reader()
+        let names = try reader.inventory(includeUnknown: false, includeHID: false)
+        XCTAssertFalse(names.contains { $0.key == "Tzzz" })
+        XCTAssertTrue(names.allSatisfy { $0.value == nil })
+        XCTAssertTrue(try reader.inventory(includeUnknown: true, includeHID: false).contains { $0.key == "Tzzz" })
+        XCTAssertEqual(smc.enumerations, 1)
+        XCTAssertEqual(smc.reads, ["F0Mx"]) // Cached fan metadata for percentage alerts; no live samples.
+    }
+
+    // Discovery categories and event types follow Stats/Modules/Sensors/readers.swift.
+    func testHIDAndStackReadOnlyRequestedKeysWithoutInventoryScans() throws {
+        final class HID: HIDSensorSource {
+            let units: [String: SensorUnit] = ["NAND CH0 temp": .celsius, "Device supply": .volts]
+            var values = ["NAND CH0 temp": 52.0, "Device supply": Double.nan]
+            var reads: [String] = []
+            func value(_ key: String) -> Double? { reads.append(key); return values[key] }
+        }
+        let smc = FakeSMC(), hid = HID()
+        var opened = 0
+        let reader = SensorsReader(source: smc, catalog: .init(isM1: true),
+                                   makeHID: { opened += 1; return hid }, now: { smc.time })
+        _ = try reader.read(selectedKey: "Tp09", includeHID: true)
+        XCTAssertEqual(opened, 0)
+        let stacked = try reader.read(selectedKey: "Tp09", includeHID: true, stackKeys: ["Tp09", "NAND CH0 temp", "Tzzz"])
+        XCTAssertEqual(stacked.stack.map(\.key), ["NAND CH0 temp", "Tp09"])
+        XCTAssertEqual(stacked.stack.map(\.value), [52, 42])
+        XCTAssertEqual(smc.reads, ["Tp09", "Tp09"])
+        XCTAssertEqual(smc.enumerations, 0)
+        XCTAssertEqual(hid.reads, ["NAND CH0 temp"])
+        let popup = try reader.read(selectedKey: "Device supply", includeDetails: true, includeUnknown: true, includeHID: true,
+                                    hiddenKeys: ["Tp09", "NAND CH0 temp", "Average CPU", "Hottest CPU"])
+        XCTAssertEqual(hid.reads, ["NAND CH0 temp", "Device supply"])
+        XCTAssertEqual(opened, 1)
+        XCTAssertNil(popup.selected?.value)
+        XCTAssertFalse(popup.readings.contains { $0.key == "Tp09" })
+        XCTAssertTrue(popup.readings.contains { $0.key == "Tzzz" })
+        let selectedUnknown = try reader.read(selectedKey: "Tzzz", includeDetails: true)
+        XCTAssertEqual(selectedUnknown.selected?.value, 60)
+        XCTAssertEqual(selectedUnknown.selected?.inPopupInventory, false)
+        XCTAssertNil(try reader.read(selectedKey: "NAND CH0 temp", includeHID: false).selected)
+    }
+
     func testTemperatureOnlyReadPreservesPowerBaselines() throws {
         final class Report: EnergyReporting {
+            let availableKeys: Set<String> = ["CPU Power"]
             var times: [Double] = []
             func watts(at time: Double) -> [String: Double] {
                 defer { times.append(time) }
