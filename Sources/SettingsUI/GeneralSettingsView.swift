@@ -62,7 +62,6 @@ public struct GeneralSettingsView: View {
                     Divider()
                     SettingsRow(title: "Reset settings") { Button("Reset…") { send(.reset) } }
                 }
-                StressTestSection()
             }
             .frame(maxWidth: 640)
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)

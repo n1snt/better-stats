@@ -39,6 +39,6 @@ In a module’s settings, click widget previews to add or remove them. **Widgets
 
 | Dashboard | General Settings |
 | :---: | :---: |
-| [<img src="docs/screenshots/dashboard.png" width="360" alt="Hardware overview for a sample M1 Pro MacBook Pro">](docs/screenshots/dashboard.png) | [<img src="docs/screenshots/settings.png" width="360" alt="Better Stats preferences, settings backup, and stress tests">](docs/screenshots/settings.png) |
+| [<img src="docs/screenshots/dashboard.png" width="360" alt="Hardware overview for a sample M1 Pro MacBook Pro">](docs/screenshots/dashboard.png) | [<img src="docs/screenshots/settings.png" width="360" alt="Better Stats preferences and settings backup">](docs/screenshots/settings.png) |
 
 Adapted from [Stats](https://github.com/exelban/stats) by Serhiy Mytrovtsiy. [MIT license](LICENSE) · [Documentation](docs/)
