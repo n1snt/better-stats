@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: hosted-release-speed-trials
+  cancel-in-progress: true
+
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
@@ -16,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [serial, parallel, native]
+        variant: [serial, parallel, xcode]
         trial: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

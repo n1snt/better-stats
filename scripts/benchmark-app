@@ -35,14 +35,18 @@ case "$VARIANT" in
         wait "$icon_pid" || status=$?
         test "$status" = 0
         ;;
-    native)
-        build_swift --build-system native
+    xcode)
+        build_swift --build-system xcode
         build_icon
         ;;
 esac
 cp Resources/Info.plist "$app/Contents/"
 cp LICENSE Resources/Stats-LICENSE "$app/Contents/Resources/"
-cp .build/release/BetterStats "$app/Contents/MacOS/"
+bin=.build/release
+if [[ "$VARIANT" == xcode ]]; then
+    bin=$(swift build --arch arm64 --arch x86_64 -c release --build-system xcode --show-bin-path)
+fi
+cp "$bin/BetterStats" "$app/Contents/MacOS/"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 echo "APP END"
