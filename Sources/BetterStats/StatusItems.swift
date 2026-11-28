@@ -118,6 +118,15 @@ final class StatusItems: NSObject {
         combinedItem?.updateSummary(metric)
     }
 
+    func refreshAppearance(for metric: Metric) {
+        refreshChanged(metric) { widget in
+            guard widget.view.reloadAppearance() else { return false }
+            widget.view.setFrameSize(widget.view.intrinsicContentSize)
+            return true
+        }
+        combinedItem?.updateSummary(metric)
+    }
+
     func update(_ reading: MetricReading, networkConnected: Bool? = nil) {
         guard widgets[reading.metric] != nil else { return }
         lastReading[reading.metric] = reading

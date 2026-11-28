@@ -56,7 +56,7 @@ struct ChartWidgetSettings: View {
         }
     }
 
-    private func notify() { NotificationCenter.default.post(name: .modulePreferencesChanged, object: module) }
+    private func notify() { module.notifyWidgetAppearanceChanged() }
 }
 
 private struct DirectionColorRow: View {

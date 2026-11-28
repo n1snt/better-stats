@@ -97,6 +97,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func modulePreferencesChanged(_ notification: Notification) {
+        if notification.userInfo?["widgetAppearanceOnly"] as? Bool == true, let metric = notification.object as? Metric {
+            statusItems.refreshAppearance(for: metric)
+            return
+        }
         popups.reloadHistoryLimits()
         applyPreferences()
         if notification.userInfo?["reloadSensorInventory"] as? Bool == true { loadSensors() }

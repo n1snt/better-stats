@@ -42,6 +42,8 @@ public final class SensorsReader {
 
     /// Settings need names and units, not a new power baseline or a reading from every chip.
     public func inventory(includeUnknown: Bool, includeHID: Bool) throws -> [SensorReading] {
+        // A user-requested rescan can find reconnected HID services; sampling ticks reuse them.
+        triedHID = false
         configureHID(enabled: includeHID, needed: true)
         var keys = try detailKeys(includeUnknown: includeUnknown)
         if let energyReport { keys.formUnion(energyReport.availableKeys) }
@@ -82,14 +84,17 @@ public final class SensorsReader {
     }
 
     public func read(selectedKey: String, additionalKeys: Set<String> = [], includeDetails: Bool = false,
-                     includeUnknown: Bool = false, includeHID: Bool = false, stackKeys: Set<String> = [],
+                     includeUnknown: Bool = false, includeHID: Bool = false, stackKeys: [String] = [],
                      hiddenKeys: Set<String> = []) throws -> SensorsSample {
         var requested = additionalKeys
         requested.insert(selectedKey)
-        let stack = stackKeys.filter { key in
-            includeUnknown || key.utf8.count != 4 || catalog.names[key] != nil || catalog.unit(key) == .rpm
+        var positions: [String: Int] = [:]
+        for key in stackKeys where positions[key] == nil {
+            if includeUnknown || key.utf8.count != 4 || catalog.names[key] != nil || catalog.unit(key) == .rpm {
+                positions[key] = positions.count
+            }
         }
-        requested.formUnion(stack)
+        requested.formUnion(positions.keys)
         configureHID(enabled: includeHID, needed: includeHID && (includeDetails || requested.contains {
             catalog.unit($0) == nil && HIDEventSensors.validKey($0)
         }))
@@ -126,6 +131,7 @@ public final class SensorsReader {
         let needsPower = !requested.isDisjoint(with: ["PSTR", Self.defaultKey, "Total System Consumption"])
         let summary = needsPower ? integrate(physical("PSTR")) : nil
         var readings: [SensorReading] = []
+        var stack = [SensorReading?](repeating: nil, count: positions.count)
         for key in requested.sorted() {
             guard let unit = catalog.unit(key) ?? hid?.units[key] else { continue }
             var maxRPM: Double?
@@ -148,11 +154,13 @@ public final class SensorsReader {
                 }
                 if unit == .rpm, value != nil { maxRPM = fanMaximum(key) }
             }
-            readings.append(SensorReading(key: key, name: catalog.names[key] ?? key, unit: unit,
-                                          value: value, maximumRPM: maxRPM, inPopupInventory: popupKeys.contains(key)))
+            let reading = SensorReading(key: key, name: catalog.names[key] ?? key, unit: unit,
+                                        value: value, maximumRPM: maxRPM, inPopupInventory: popupKeys.contains(key))
+            readings.append(reading)
+            if let position = positions[key] { stack[position] = reading }
         }
         return SensorsSample(selected: readings.first { $0.key == selectedKey }, readings: readings,
-                             stack: readings.filter { stack.contains($0.key) })
+                             stack: stack.compactMap { $0 })
     }
 
     private func fanMaximum(_ key: String) -> Double? {

@@ -47,6 +47,10 @@ struct SettingsArchive {
             }
             guard accepted else { throw ArchiveError.invalid(key) }
         }
+        if let order = settings[SensorModulePreferences.stackOrderKey] as? [String],
+           !order.allSatisfy({ settings[SensorModulePreferences.Role.stack.key($0)] as? Bool == true }) {
+            throw ArchiveError.invalid(SensorModulePreferences.stackOrderKey)
+        }
         var shortcuts = Set<PopupShortcut>()
         for metric in Metric.allCases {
             let key = PopupShortcut.key(for: metric)
@@ -125,6 +129,7 @@ struct SettingsArchive {
             DiskSetting.base.rawValue: strings(NetworkSpeedBase.allCases.map(\.rawValue)),
             DiskSetting.unit.rawValue: { NetworkPreferences.validates(key: NetworkPreferences.Key.unit, value: $0) == true },
             "Sensors_unknown": boolean, "Sensors_hid": boolean,
+            SensorModulePreferences.stackOrderKey: { SensorModulePreferences.decodeOrder($0) != nil },
             "Sensors_fanValue": strings(["rpm", "percentage"]),
             "Sensors_popup_fanValue": strings(["rpm", "percentage"]),
             "Network_interface": { raw in

@@ -45,7 +45,7 @@ struct BatteryAppearanceSettings: View {
     private func notifying<T>(_ binding: Binding<T>) -> Binding<T> {
         Binding(get: { binding.wrappedValue }, set: {
             binding.wrappedValue = $0
-            NotificationCenter.default.post(name: .modulePreferencesChanged, object: Metric.battery)
+            Metric.battery.notifyWidgetAppearanceChanged()
         })
     }
 }

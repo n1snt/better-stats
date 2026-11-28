@@ -2,10 +2,11 @@ import Foundation
 
 /// Captured when settings change. Never enumerate defaults on a sampling tick.
 public struct SensorModulePreferences: Equatable, Sendable {
+    public static let stackOrderKey = "Sensors_stackOrder"
     public let includeUnknown: Bool
     public let includeHID: Bool
     public let fanPercentage: Bool
-    public private(set) var stack: Set<String> = []
+    public private(set) var stack: [String]
     public private(set) var hidden: Set<String> = []
     public private(set) var charts: Set<String> = []
 
@@ -21,16 +22,43 @@ public struct SensorModulePreferences: Equatable, Sendable {
         includeUnknown = defaults.bool(forKey: "Sensors_unknown")
         includeHID = defaults.bool(forKey: "Sensors_hid")
         fanPercentage = defaults.string(forKey: "Sensors_fanValue") != "rpm"
+        var selected = Set<String>()
         for (key, raw) in defaults.dictionaryRepresentation() where key.hasPrefix("sensor_") {
             guard let (id, role) = Self.preference(key), let n = raw as? NSNumber,
                   CFGetTypeID(n) == CFBooleanGetTypeID() else { continue }
             switch role {
-            case .stack where n.boolValue: stack.insert(id)
+            case .stack where n.boolValue: selected.insert(id)
             case .popup where !n.boolValue: hidden.insert(id)
             case .chart where n.boolValue: charts.insert(id)
             default: break
             }
         }
+        let saved = Self.decodeOrder(defaults.object(forKey: Self.stackOrderKey)) ?? []
+        stack = saved.filter { selected.remove($0) != nil } + selected.sorted()
+    }
+
+    public static func decodeOrder(_ raw: Any?) -> [String]? {
+        guard let ids = raw as? [String], ids.count <= 65536, Set(ids).count == ids.count,
+              ids.allSatisfy({ preference(Role.stack.key($0))?.1 == .stack }) else { return nil }
+        return ids
+    }
+
+    public static func setStackEnabled(_ enabled: Bool, id: String, defaults: UserDefaults = .standard) {
+        let key = Role.stack.key(id)
+        guard preference(key)?.1 == .stack else { return }
+        if !enabled, let order = decodeOrder(defaults.object(forKey: stackOrderKey)), order.contains(id) {
+            defaults.set(order.filter { $0 != id }, forKey: stackOrderKey)
+        }
+        defaults.set(enabled, forKey: key)
+    }
+
+    @discardableResult
+    public static func moveStackSensor(_ id: String, by step: Int, defaults: UserDefaults = .standard) -> Bool {
+        var order = Self(defaults).stack
+        guard step == -1 || step == 1, let index = order.firstIndex(of: id), order.indices.contains(index + step) else { return false }
+        order.swapAt(index, index + step)
+        defaults.set(order, forKey: stackOrderKey)
+        return true
     }
 
     public enum Role: String, Sendable {

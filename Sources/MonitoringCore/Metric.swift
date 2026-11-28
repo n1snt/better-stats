@@ -16,6 +16,11 @@ public enum Metric: String, CaseIterable, Sendable {
     case clock = "Clock"
 
     public var enabledByDefault: Bool { self == .cpu || self == .ram || self == .network }
+
+    public func notifyWidgetAppearanceChanged() {
+        NotificationCenter.default.post(name: .modulePreferencesChanged, object: self,
+                                        userInfo: ["widgetAppearanceOnly": true])
+    }
 }
 
 public enum SampleInterval: Int, CaseIterable, Sendable {

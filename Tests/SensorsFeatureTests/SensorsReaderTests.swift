@@ -27,6 +27,26 @@ final class SensorsReaderTests: XCTestCase {
         XCTAssertEqual(smc.reads, ["F0Mx"]) // Cached fan metadata for percentage alerts; no live samples.
     }
 
+    func testReconnectedHIDSensorReturnsToItsPlaceAfterInventoryRescan() throws {
+        final class HID: HIDSensorSource {
+            let units: [String: SensorUnit] = ["NAND CH0 temp": .celsius]
+            func value(_ key: String) -> Double? { 52 }
+        }
+        let smc = FakeSMC(), order = ["Tp09", "NAND CH0 temp", "F0Ac"]
+        var attached = true
+        var discoveries = 0
+        let reader = SensorsReader(source: smc, catalog: .init(isM1: true),
+                                   makeHID: { discoveries += 1; return attached ? HID() : nil }, now: { smc.time })
+        for connected in [true, false, true] {
+            attached = connected
+            _ = try reader.inventory(includeUnknown: false, includeHID: true)
+            let sample = try reader.read(selectedKey: "Tp09", includeHID: true, stackKeys: order)
+            XCTAssertEqual(sample.stack.map(\.key), connected ? order : ["Tp09", "F0Ac"])
+        }
+        XCTAssertEqual(discoveries, 3)
+        XCTAssertEqual(smc.enumerations, 1)
+    }
+
     // Discovery categories and event types follow Stats/Modules/Sensors/readers.swift.
     func testHIDAndStackReadOnlyRequestedKeysWithoutInventoryScans() throws {
         final class HID: HIDSensorSource {
@@ -41,9 +61,9 @@ final class SensorsReaderTests: XCTestCase {
                                    makeHID: { opened += 1; return hid }, now: { smc.time })
         _ = try reader.read(selectedKey: "Tp09", includeHID: true)
         XCTAssertEqual(opened, 0)
-        let stacked = try reader.read(selectedKey: "Tp09", includeHID: true, stackKeys: ["Tp09", "NAND CH0 temp", "Tzzz"])
-        XCTAssertEqual(stacked.stack.map(\.key), ["NAND CH0 temp", "Tp09"])
-        XCTAssertEqual(stacked.stack.map(\.value), [52, 42])
+        let stacked = try reader.read(selectedKey: "Tp09", includeHID: true, stackKeys: ["Tp09", "NAND CH0 temp", "Tzzz", "Tp09"])
+        XCTAssertEqual(stacked.stack.map(\.key), ["Tp09", "NAND CH0 temp"])
+        XCTAssertEqual(stacked.stack.map(\.value), [42, 52])
         XCTAssertEqual(smc.reads, ["Tp09", "Tp09"])
         XCTAssertEqual(smc.enumerations, 0)
         XCTAssertEqual(hid.reads, ["NAND CH0 temp"])

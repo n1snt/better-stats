@@ -34,6 +34,7 @@ struct SensorsModuleSettings: View {
                     .padding(.bottom, 6)
             }
         }
+        if !popup { SensorStackOrderSettings(sensors: groups.values.flatMap { $0 }) }
         ForEach(["Fans", "Temperature", "Current", "Voltage", "Power", "Energy"], id: \.self) { group in
             if let sensors = groups[group], !sensors.isEmpty {
                 SettingsSection(title: group) {
@@ -82,7 +83,12 @@ private struct SensorSettingRow: View {
                     .accessibilityLabel("Show \(sensor.name) history")
                     .disabled(!enabled)
             }
-            Toggle(popup ? "Show \(sensor.name) in popup" : "Show \(sensor.name) in stack", isOn: changed($enabled))
+            Toggle(popup ? "Show \(sensor.name) in popup" : "Show \(sensor.name) in stack", isOn: Binding(
+                get: { enabled }, set: { value in
+                    if popup { enabled = value }
+                    else { SensorModulePreferences.setStackEnabled(value, id: sensor.id) }
+                    NotificationCenter.default.post(name: .modulePreferencesChanged, object: Metric.sensors)
+                }))
                 .labelsHidden().toggleStyle(.switch).controlSize(.small)
         }
     }

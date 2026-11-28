@@ -5,6 +5,13 @@ keys, and the fan bar uses enabled physical fans with a valid maximum RPM.
 Changing the popup's visible rows or charts does not change either widget.
 Menu and popup fan units are independent, as in Stats.
 
+“Stack order” moves enabled sensors across groups. `Sensors_stackOrder` stores
+an ordered subset of enabled keys. Unranked keys follow in key order, so an
+older configuration looks unchanged until reordered. Membership and order are
+independent of hardware discovery: an unavailable sensor keeps its place
+until explicitly removed. Backup import rejects duplicate, malformed or
+unselected entries. Reordering changes presentation, not the set of readings.
+
 SMC metadata is discovered on demand. The settings inventory can list names,
 units and fan limits without taking live measurements or changing power history.
 Selecting a single SMC sensor doesn't enumerate SMC keys or open an HID client.
