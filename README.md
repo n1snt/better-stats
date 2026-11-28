@@ -2,15 +2,24 @@
 
 # Better Stats
 
-A native Mac menu bar monitor for CPU, memory, network traffic, and hardware sensors. Click a reading to see its history and details.
+Better Stats is a native Mac menu bar monitor built to be a **lighter, faster alternative to [Stats](https://github.com/exelban/stats)**. It focuses on four things: CPU, memory, network traffic, and hardware sensors. Click any reading to see its history and details.
 
 **Version 1.0.1** · macOS 12 and later · Apple silicon and Intel
 
-[CPU and memory benchmark against Stats](docs/benchmark.md)
+## How much lighter?
+
+On an M1 Pro, Better Stats 1.0.1 used **about 45% less RAM and 16–24% less CPU** than Stats 3.1.1 with the same menu bar widgets updating once per second and all popups closed.
+
+| Widgets | CPU: Stats → Better Stats¹ | RAM: Stats → Better Stats |
+|---|---:|---:|
+| CPU, RAM, Network | 5.69% → **4.79%** | 46.2 → **25.3 MiB** |
+| Same widgets + one temperature sensor | 7.57% → **5.76%** | 52.5 → **29.0 MiB** |
+
+¹ Percentage of one CPU core. Each value is the median of three 30-second trials.
+
+During the first 10 seconds after launch, Better Stats also used **42–44% less CPU time**. That measures startup work; launch speed and click-to-popup latency weren’t timed. [See the benchmark for individual trials, wakeups, and test conditions.](docs/benchmark.md)
 
 ## Widgets
-
-Sample readings from the four widgets:
 
 | CPU | RAM |
 | :---: | :---: |
