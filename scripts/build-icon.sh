@@ -1,11 +1,17 @@
 #!/bin/sh
 set -eu
 
+cd "$(dirname "$0")/.."
+output=Resources/CompiledIcon
+stage=$(mktemp -d "${TMPDIR:-/tmp}/better-stats-icon.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+
 # actool emits both the layered catalog and an ICNS for earlier macOS releases.
-output=$1
 xcrun actool Resources/BetterStats.icon \
-    --compile "$output" --platform macosx --target-device mac \
+    --compile "$stage" --platform macosx --target-device mac \
     --minimum-deployment-target 12.0 --app-icon BetterStats \
-    --output-partial-info-plist ".build/icon-info.plist"
-test -s "$output/Assets.car"
-test -s "$output/BetterStats.icns"
+    --output-partial-info-plist "$stage/icon-info.plist"
+test -s "$stage/Assets.car"
+test -s "$stage/BetterStats.icns"
+mkdir -p "$output"
+cp "$stage/Assets.car" "$stage/BetterStats.icns" "$output/"

@@ -6,7 +6,7 @@ app:
 	swift build $(APP_BUILD_FLAGS) -c release --product BetterStats -Xswiftc -warnings-as-errors \
 		-Xlinker -platform_version -Xlinker macos -Xlinker 12.0 -Xlinker "$$(xcrun --sdk macosx --show-sdk-version)"
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources"
-	sh scripts/build-icon.sh "$(APP)/Contents/Resources"
+	cp Resources/CompiledIcon/Assets.car Resources/CompiledIcon/BetterStats.icns "$(APP)/Contents/Resources/"
 	cp Resources/Info.plist "$(APP)/Contents/"
 	@if [ -n "$${RELEASE_VERSION:-}" ]; then \
 		plutil -replace CFBundleShortVersionString -string "$$RELEASE_VERSION" "$(APP)/Contents/Info.plist" && \
