@@ -4,6 +4,7 @@ import Foundation
 public struct CPUProcess: Sendable {
     public let pid: pid_t
     public let name: String
+    public let startSeconds, startMicroseconds: UInt64
     /// One fully occupied core is 100%; a multithreaded process can exceed 100%.
     public let usagePercent: Double
 }
@@ -51,7 +52,8 @@ public final class CPUProcessReader: @unchecked Sendable {
             guard let old = previous[pid], let percent = sample.percent(since: old) else { continue }
             let name = Self.name(info.pbsd.pbi_name) ?? Self.name(info.pbsd.pbi_comm)
             guard let name else { continue }
-            rows.append(CPUProcess(pid: pid, name: name, usagePercent: percent))
+            rows.append(CPUProcess(pid: pid, name: name, startSeconds: sample.startSeconds,
+                                   startMicroseconds: sample.startMicroseconds, usagePercent: percent))
         }
         previous = current
         guard !current.isEmpty else { throw CPUReadError.processListUnavailable }

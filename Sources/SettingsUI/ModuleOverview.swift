@@ -4,34 +4,33 @@ import SwiftUI
 struct ModuleOverview: View {
     let module: Metric
     let enabled: Bool
+    let paused: Bool
+    let previewExpanded: Bool
+    let togglePreview: () -> Void
     let setEnabled: (Bool) -> Void
 
     var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(spacing: 5) {
-                    ModuleTile(module: module, size: 44)
-                        .padding(.bottom, 3)
-                    Text(module.rawValue)
-                        .font(.title2.weight(.semibold))
-                        .accessibilityAddTraits(.isHeader)
-                    Text(module.settingsIdentity.description)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
+            ModuleTile(module: module, size: 26)
+            Text(module.rawValue)
+                .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if module.hasSettingsPreview {
+                Button(action: togglePreview) {
+                    Label(previewExpanded ? "Hide live preview" : "Show live preview",
+                          systemImage: previewExpanded ? "eye.slash" : "eye")
+                        .labelStyle(.iconOnly)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                Divider()
-                Toggle(isOn: Binding(get: { enabled }, set: { setEnabled($0) })) {
-                    Text("Enable \(module.rawValue)")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                .buttonStyle(.borderless)
+                .disabled(!enabled || paused)
+                .help(previewExpanded ? "Return to settings" : "Show live preview")
+            }
+            Toggle("Enable \(module.rawValue)", isOn: Binding(get: { enabled }, set: { setEnabled($0) }))
+                .labelsHidden()
                 .toggleStyle(.switch)
                 .accessibilityLabel("Enable \(module.rawValue)")
-                .frame(minHeight: 36)
-            }
-            .padding(.horizontal, 8)
+                .accessibilityIdentifier("moduleEnabled")
         }
     }
 }

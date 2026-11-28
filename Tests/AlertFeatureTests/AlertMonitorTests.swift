@@ -91,4 +91,115 @@ final class AlertMonitorTests: XCTestCase {
             XCTAssertTrue(delivery.shown.isEmpty)
         }
     }
+
+    // Stats Modules/{GPU,Disk,RAM,Battery,Bluetooth}/notifications.swift preference names and polarities.
+    @MainActor
+    func testModuleThresholdsAndLegacySettings() throws {
+        try fixture { defaults, delivery, monitor in
+            defaults.set("0.875", forKey: "RAM_notifications_totalUsage")
+            XCTAssertEqual(monitor.setting(for: .ramUsed), .init(enabled: true, level: 87))
+            defaults.set("0.85", forKey: "Disk_notificationLevel")
+            defaults.set("warning", forKey: "RAM_notifications_pressure")
+            defaults.set("0.2", forKey: "Battery_lowLevelNotification")
+            let cases: [(AlertMetric, String, Double, Double)] = [
+                (.diskUsed, "Disk utilization", 0.85, 0.84), (.ramPressure, "Warning", 2, 1),
+                (.batteryLow, "Low battery", 0.2, 0.21),
+                (.bluetoothBattery("test"), "Bluetooth", 0.2, 0.21), (.batteryHigh, "High battery", 0.8, 0.79),
+                (.gpuUsage, "GPU usage", 0.75, 0.74)
+            ]
+            monitor.configure(.bluetoothBattery("test"), setting: .init(enabled: true, level: 20))
+            monitor.configure(.batteryHigh, setting: .init(enabled: true, level: 80))
+            monitor.configure(.gpuUsage, setting: .init(enabled: true, level: 75))
+            for (index, item) in cases.enumerated() {
+                let (key, expected, hit, safe) = item
+                for value in [hit, .nan, hit] { monitor.observe(key, value: value) }
+                XCTAssertEqual(delivery.shown.count, index)
+                monitor.observe(key, value: hit)
+                XCTAssertTrue(delivery.shown.last?.contains(expected) == true)
+                monitor.observe(key, value: safe)
+                XCTAssertEqual(delivery.cleared.count, index + 1)
+            }
+            XCTAssertEqual(defaults.string(forKey: "ble_test_notification"), "0.2")
+            monitor.configure(.ramPressure, setting: .init(enabled: true, level: 4))
+            XCTAssertEqual(defaults.string(forKey: "RAM_notifications_pressure_value"), "critical")
+            monitor.observe(.ramPressure, value: 2)
+            monitor.observe(.ramPressure, value: 2)
+            XCTAssertEqual(delivery.shown.count, cases.count)
+            defaults.set(false, forKey: "GPU_notifications_usage_state")
+            monitor.reload()
+            XCTAssertFalse(monitor.setting(for: .gpuUsage).enabled)
+        }
+    }
+
+    // Stats Net: interface changes immediately; local IP needs 3 readings, connectivity is configurable.
+    @MainActor
+    func testNetworkChangesRequireConfirmedNewValueAndSkipMissingBaseline() throws {
+        try fixture { defaults, delivery, monitor in
+            monitor.configure(.networkLocalIP, setting: .init(enabled: true, level: 1))
+            for address in [nil, "192.0.2.1", "192.0.2.2", nil, "192.0.2.3", "192.0.2.2", "192.0.2.2"] {
+                monitor.observeLocalIP(address)
+            }
+            XCTAssertTrue(delivery.shown.isEmpty)
+            monitor.observeLocalIP("192.0.2.2")
+            XCTAssertEqual(delivery.shown, ["Local IP changed: 192.0.2.2"])
+            monitor.configure(.networkConnection, setting: .init(enabled: true, level: 2))
+            XCTAssertEqual(defaults.integer(forKey: "Network_notifications_connection_threshold"), 2)
+            for reachable in [true, false, nil, false] { monitor.observeConnectivity(reachable) }
+            XCTAssertEqual(delivery.shown.count, 1)
+            monitor.observeConnectivity(false)
+            XCTAssertEqual(delivery.shown.count, 2)
+            monitor.reset(.networkConnection)
+            monitor.observeConnectivity(true)
+            XCTAssertEqual(delivery.shown.count, 2)
+        }
+    }
+
+    // Stats Modules/RAM/notifications.swift and Kit/helpers.swift: compare used swap in decimal units.
+    @MainActor
+    func testSwapSettingsUnitsAndCrossings() throws {
+        try fixture { defaults, delivery, monitor in
+            XCTAssertEqual(monitor.setting(for: .ramSwap), .init(enabled: false, level: 1, swapUnit: .GB))
+            let units: [(SwapSizeUnit, Int64)] = [(.byte, 1), (.KB, 1_000), (.MB, 1_000_000),
+                                                  (.GB, 1_000_000_000), (.TB, 1_000_000_000_000)]
+            for (index, item) in units.enumerated() {
+                let (unit, scale) = item
+                let expected = AlertSetting(enabled: true, level: 1024, swapUnit: unit)
+                XCTAssertTrue(monitor.configure(.ramSwap, setting: expected))
+                XCTAssertEqual(defaults.string(forKey: "RAM_notifications_swap_unit"), unit.rawValue)
+                XCTAssertEqual(defaults.integer(forKey: "RAM_notifications_swap_value"), 1024)
+                XCTAssertTrue(defaults.bool(forKey: "RAM_notifications_swap_state"))
+                monitor.reload()
+                XCTAssertEqual(monitor.setting(for: .ramSwap), expected)
+                let point = 1024 * scale
+                for bytes in [point, point - 1, point, -1, point, nil, point] { monitor.observeSwap(usedBytes: bytes) }
+                XCTAssertEqual(delivery.shown.count, index)
+                monitor.observeSwap(usedBytes: point)
+                monitor.observeSwap(usedBytes: nil)
+                XCTAssertEqual(delivery.shown.count, index + 1)
+                XCTAssertEqual(delivery.cleared.count, index)
+                monitor.observeSwap(usedBytes: point - 1)
+                XCTAssertEqual(delivery.cleared.count, index + 1)
+            }
+            XCTAssertFalse(monitor.configure(.ramSwap, setting: .init(enabled: true, level: 1)))
+            XCTAssertFalse(monitor.configure(.ramSwap, setting: .init(enabled: true, level: 1025, swapUnit: .byte)))
+        }
+    }
+
+    @MainActor
+    func testSwapLegacyAndMalformedPreferences() throws {
+        try fixture { defaults, delivery, monitor in
+            defaults.set("2048", forKey: "RAM_notifications_swap")
+            XCTAssertEqual(monitor.setting(for: .ramSwap), .init(enabled: true, level: 1, swapUnit: .GB))
+            defaults.set("broken", forKey: "RAM_notifications_swap_unit")
+            monitor.reload()
+            XCTAssertFalse(monitor.setting(for: .ramSwap).enabled)
+            for _ in 0..<2 { monitor.observeSwap(usedBytes: Int64.max) }
+            XCTAssertTrue(delivery.shown.isEmpty)
+            XCTAssertEqual(AlertMetric.preferenceRule(for: "RAM_notifications_swap_unit")?("TB"), true)
+            XCTAssertEqual(AlertMetric.preferenceRule(for: "RAM_notifications_swap_unit")?("broken"), false)
+            XCTAssertEqual(AlertMetric.preferenceRule(for: "RAM_notifications_swap_value")?(1024), true)
+            XCTAssertEqual(AlertMetric.preferenceRule(for: "RAM_notifications_swap_value")?(false), false)
+            XCTAssertEqual(AlertMetric.preferenceRule(for: "RAM_notifications_swap")?("2048"), true)
+        }
+    }
 }

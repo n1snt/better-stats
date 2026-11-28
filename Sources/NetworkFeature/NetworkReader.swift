@@ -6,12 +6,17 @@ private final class ReaderState: @unchecked Sendable {
     var selection: String?
     var interface: NetworkInterface?
     var traffic: NetworkTotalsStore
+    var processes = NetworkProcessMeter()
+    var processBased = false
+    var vpnActive = false
+    var adjustVPN = false
 
     init(totalsCacheURL: URL?) throws {
         traffic = try NetworkTotalsStore(file: totalsCacheURL)
     }
 
     func refresh(_ store: SCDynamicStore, keys: [String] = []) {
+        if adjustVPN { refreshVPN(store) }
         let name = selection ?? NetworkInterface.primary(in: store)
         let new = name.flatMap { name -> NetworkInterface? in
             let link = SCDynamicStoreCopyValue(store, "State:/Network/Interface/\(name)/Link" as CFString) as? [String: Any]
@@ -22,6 +27,11 @@ private final class ReaderState: @unchecked Sendable {
             traffic.invalidate()
         }
         interface = new
+    }
+
+    func refreshVPN(_ store: SCDynamicStore) {
+        let proxies = SCDynamicStoreCopyProxies(store) as? [String: Any]
+        vpnActive = (proxies?["__SCOPED__"] as? [String: Any])?.keys.contains(where: NetworkInterface.isTunnel) == true
     }
 }
 
@@ -62,7 +72,14 @@ public final class NetworkReader: @unchecked Sendable {
 
     /// Call on sleep/wake or pause/resume. Keep totals but never measure across the gap.
     public func invalidateBaseline() {
-        queue.sync { state.traffic.invalidate() }
+        queue.sync {
+            state.traffic.invalidate()
+            state.processes = NetworkProcessMeter()
+        }
+    }
+
+    public func endProcessList() {
+        queue.sync { if !state.processBased { state.processes = NetworkProcessMeter() } }
     }
 
     public func resetTotals() throws {
@@ -74,16 +91,38 @@ public final class NetworkReader: @unchecked Sendable {
         try queue.sync { try state.traffic.flush() }
     }
 
-    public func read() throws -> NetworkSample {
+    public func read(processBased: Bool = false, processLimit: Int = 0, adjustVPN: Bool = false) throws -> NetworkSample {
         try queue.sync {
-            guard let interface = state.interface else { throw NetworkReadError.interfaceUnavailable }
-            let counters: InterfaceCounters
-            do { counters = try interface.counters() }
-            catch {
-                state.traffic.invalidate()
-                throw error
+            if state.adjustVPN != adjustVPN {
+                state.adjustVPN = adjustVPN
+                if adjustVPN { state.refreshVPN(store) }
             }
-            return try state.traffic.record(counters, on: interface.name, at: DispatchTime.now().uptimeNanoseconds)
+            if state.processBased != processBased {
+                state.processBased = processBased
+                state.traffic.invalidate()
+            }
+            var list: NetworkProcessList = .hidden
+            var processCounters: InterfaceCounters?
+            if processBased || processLimit > 0 {
+                do {
+                    (processCounters, list) = try state.processes.record(.read(), at: DispatchTime.now().uptimeNanoseconds, limit: processLimit)
+                } catch {
+                    state.processes = NetworkProcessMeter()
+                    list = .unavailable
+                    if processBased { state.traffic.invalidate(); throw error }
+                }
+            } else { state.processes = NetworkProcessMeter() }
+            let counters: InterfaceCounters
+            if let processCounters, processBased { counters = processCounters }
+            else {
+                guard let interface = state.interface else { throw NetworkReadError.interfaceUnavailable }
+                do { counters = try interface.counters() }
+                catch { state.traffic.invalidate(); throw error }
+            }
+            var sample = try state.traffic.record(counters, on: state.interface?.name, at: DispatchTime.now().uptimeNanoseconds)
+            sample.topProcesses = list
+            if adjustVPN, state.vpnActive { sample.adjustVPNBandwidth() }
+            return sample
         }
     }
 }

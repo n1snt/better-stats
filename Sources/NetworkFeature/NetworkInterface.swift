@@ -28,7 +28,7 @@ struct NetworkInterface: Equatable {
     }
 
     static let globalKeys = ["State:/Network/Global/IPv4", "State:/Network/Global/IPv6", "Setup:/Network/Global/IPv4",
-                             "State:/Network/Interface"]
+                             "State:/Network/Interface", "State:/Network/Global/Proxies"]
     static let patterns = ["State:/Network/Service/[^/]+/IPv4", "State:/Network/Interface/[^/]+/Link"]
 
     static func primary(in store: SCDynamicStore) -> String? {

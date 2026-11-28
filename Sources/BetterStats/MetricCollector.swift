@@ -12,9 +12,20 @@ actor MetricCollector {
     private var cpu: CPUReader?
     private var ram: RAMReader?
     private var network: NetworkReader?
+    private var networkPolicy = NetworkCollectionPolicy()
     private var sensors: SensorsReader?
     private var frequency: CPUFrequencyReader?
     private var interfaceName: String?
+    private var gpu: GPUReader?
+    private var disk: DiskReader?
+    private var battery: BatteryReader?
+    private var bluetooth: BluetoothReader?
+    private var clock: ClockReader?
+
+    func configure(active: Set<Metric>, interface: String?) {
+        if interfaceName != interface { selectInterface(interface) }
+        release(except: active)
+    }
 
     func release(except active: Set<Metric>) {
         if !active.contains(.cpu) { cpu = nil }
@@ -29,9 +40,16 @@ actor MetricCollector {
             }
         }
         if !active.contains(.sensors) { sensors = nil }
+        if !active.contains(.gpu) { gpu = nil }
+        if !active.contains(.disk) { disk = nil }
+        if !active.contains(.battery) { battery = nil }
+        if !active.contains(.bluetooth) { bluetooth = nil }
+        if !active.contains(.clock) { clock = nil }
     }
 
-    func read(_ metric: Metric, selectedSensor: String, sensorDetails: Bool, needsTemperature: Bool) -> MetricReading {
+    func read(_ metric: Metric, selectedSensor: String, popupVisible: Bool, needsTemperature: Bool,
+              sensorOptions: SensorModulePreferences, alertKeys: Set<String>,
+              networkOptions: NetworkPreferences, networkProcessLimit: Int) -> MetricReading {
         do {
             switch metric {
             case .cpu:
@@ -44,16 +62,45 @@ actor MetricCollector {
                 return .ram(try reader.read())
             case .network:
                 let reader = try networkReader()
-                return .network(try reader.read())
+                networkPolicy.configure(networkOptions)
+                return .network(try networkPolicy.read(reader, processLimit: popupVisible ? networkProcessLimit : 0))
             case .sensors:
                 let reader = try sensors ?? SensorsReader()
                 sensors = reader
-                return .sensors(try reader.read(selectedKey: selectedSensor, additionalKeys: needsTemperature ? ["Average CPU"] : [],
-                                                includeDetails: sensorDetails))
+                let additional = needsTemperature ? alertKeys.union(["Average CPU"]) : alertKeys
+                return .sensors(try reader.read(selectedKey: selectedSensor, additionalKeys: additional, includeDetails: popupVisible,
+                                                includeUnknown: sensorOptions.includeUnknown, includeHID: sensorOptions.includeHID,
+                                                stackKeys: sensorOptions.stack, hiddenKeys: sensorOptions.hidden))
+            case .gpu:
+                let reader = gpu ?? GPUReader()
+                gpu = reader
+                return try moduleReading(details: popupVisible, read: reader.read)
+            case .disk:
+                let reader = disk ?? DiskReader()
+                disk = reader
+                return try moduleReading(details: popupVisible, read: reader.read)
+            case .battery:
+                let reader = battery ?? BatteryReader()
+                battery = reader
+                return try moduleReading(details: popupVisible, read: reader.read)
+            case .bluetooth:
+                let reader = bluetooth ?? BluetoothReader()
+                bluetooth = reader
+                return try moduleReading(details: popupVisible, read: reader.read)
+            case .clock:
+                let reader = clock ?? ClockReader()
+                clock = reader
+                return try moduleReading(details: popupVisible, read: reader.read)
             }
         } catch {
             return .unavailable(metric, String(describing: error))
         }
+    }
+
+    private func moduleReading(details: Bool, read: (Bool) throws -> ModuleSample) throws -> MetricReading {
+        var sample = try read(details)
+        sample.detailsLoaded = details
+        return .module(sample)
     }
 
     private func networkReader() throws -> NetworkReader {
@@ -73,6 +120,7 @@ actor MetricCollector {
     }
 
     func resetTotals() throws { try networkReader().resetTotals() }
+    func endNetworkProcessList() { network?.endProcessList() }
 
     func flush() throws { try network?.flushTotals() }
 
@@ -81,9 +129,11 @@ actor MetricCollector {
         if !sensorsEnabled { sensors = nil }
     }
 
-    func cpuDetails(sharedTemperature: SensorReading?) -> CPUDetails {
+    func cpuDetails(sharedTemperature: SensorReading?, temperatureNeeded: Bool, frequencyNeeded: Bool, limitsNeeded: Bool) -> CPUDetails {
         let temperature: Double?
-        if let sharedTemperature {
+        if !temperatureNeeded {
+            temperature = nil
+        } else if let sharedTemperature {
             temperature = sharedTemperature.value
         } else {
             do {
@@ -95,11 +145,15 @@ actor MetricCollector {
             }
         }
         #if arch(arm64)
+        guard frequencyNeeded else {
+            frequency = nil
+            return CPUDetails(temperatureCelsius: temperature, frequency: .measured(nil), limits: nil)
+        }
         let reading: CPUDetails.Frequency
         do {
             let reader = try frequency ?? CPUFrequencyReader()
             frequency = reader
-            reading = .measured(try reader.read().valueMHz)
+            reading = .measured(try reader.read())
         } catch CPUReadError.noInterval {
             reading = .collecting
         } catch {
@@ -107,12 +161,13 @@ actor MetricCollector {
         }
         return CPUDetails(temperatureCelsius: temperature, frequency: reading, limits: nil)
         #else
-        return CPUDetails(temperatureCelsius: temperature, frequency: .measured(nil), limits: CPUPowerLimits.read())
+        return CPUDetails(temperatureCelsius: temperature, frequency: .measured(nil), limits: limitsNeeded ? CPUPowerLimits.read() : nil)
         #endif
     }
 
-    func sensorInventory(selected: String) throws -> [SensorReading] {
+    func sensorInventory() throws -> [SensorReading] {
         let reader = try sensors ?? SensorsReader()
-        return try reader.read(selectedKey: selected, includeDetails: true).readings
+        let options = SensorModulePreferences()
+        return try reader.inventory(includeUnknown: options.includeUnknown, includeHID: options.includeHID)
     }
 }

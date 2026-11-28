@@ -38,7 +38,7 @@ import Testing
     let host = NSWindow(contentRect: NSRect(x: screen.frame.midX, y: screen.frame.midY, width: 30, height: 22),
                         styleMask: .borderless, backing: .buffered, defer: false)
     let anchor = try #require(host.contentView)
-    let popup = PopupController(title: "CPU", onSettings: {})
+    let popup = PopupController(metric: .cpu, onSettings: {})
     var reduced = true
     popup.reduceMotion = { reduced }
     popup.update(.init(sections: [.loading(title: "Temperature", message: "Reading sensors…")]))

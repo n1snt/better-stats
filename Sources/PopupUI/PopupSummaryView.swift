@@ -17,7 +17,8 @@ final class PopupSummaryView: NSView {
 
     func update(_ summary: PopupSummary) {
         guard summary != previous else { return }
-        if summary.usage != previous?.usage || summary.segments != previous?.segments || summary.title != previous?.title {
+        if summary.usage != previous?.usage || summary.segments != previous?.segments ||
+            summary.title != previous?.title || summary.remainingColor != previous?.remainingColor {
             ring.summary = summary
         }
         if rows.count != summary.details.count {
@@ -108,7 +109,7 @@ private final class UsageRing: NSView {
             let track = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius,
                                                     width: 2 * radius, height: 2 * radius))
             track.lineWidth = 10
-            NSColor.lightGray.withAlphaComponent(0.5).setStroke()
+            summary.remainingColor.nsColor.withAlphaComponent(0.5).setStroke()
             track.stroke()
             var start = 90.0
             let segments = summary.segments.isEmpty ? [.init(usage, .blue)] : summary.segments
@@ -130,7 +131,7 @@ private final class UsageRing: NSView {
     }
 }
 
-private extension PopupSummary.Color {
+extension PopupSummary.Color {
     var nsColor: NSColor {
         switch self {
         case .blue: .systemBlue
@@ -139,6 +140,13 @@ private extension PopupSummary.Color {
         case .pink: .systemPink
         case .purple: .systemPurple
         case .green: .systemGreen
+        case .gray: .systemGray
+        case .yellow: .systemYellow
+        case .teal: .systemTeal
+        case .indigo: .systemIndigo
+        case .lightGray: .lightGray
+        case .accent: .controlAccentColor
+        case .monochrome: .labelColor
         }
     }
 }

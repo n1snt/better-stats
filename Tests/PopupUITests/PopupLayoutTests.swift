@@ -86,7 +86,7 @@ import Testing
 
 @Test @MainActor func popupHeaderControlsLeaveACenteredTitleAndDragArea() throws {
     _ = NSApplication.shared
-    let controller = PopupController(title: "Network", onSettings: {})
+    let controller = PopupController(metric: .network, onSettings: {})
     let header = PopupHeader(title: "Network", target: controller, width: 264)
     let title = try #require(header.subviews.compactMap { $0 as? NSTextField }.first)
     let buttons = header.subviews.compactMap { $0 as? NSButton }
@@ -113,7 +113,7 @@ import Testing
     let host = NSWindow(contentRect: NSRect(x: screen.frame.midX, y: screen.frame.maxY - 22, width: 32, height: 22),
                         styleMask: .borderless, backing: .buffered, defer: false)
     let anchor = try #require(host.contentView)
-    let controller = PopupController(title: "Sensors", onSettings: {})
+    let controller = PopupController(metric: .sensors, onSettings: {})
     let count = Int(screen.visibleFrame.height / 22) + 10
     controller.update(.init(sections: [.init(title: "Temperature", rows: (0..<count).map { .init("Sensor \($0)", "32°C") })]))
     controller.show(below: anchor)

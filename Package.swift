@@ -15,10 +15,10 @@ let package = Package(
         .target(name: "AlertFeature"),
         .target(name: "SensorsFeature"),
         .target(name: "StatsUI"),
-        .target(name: "PopupUI"),
-        .target(name: "SettingsUI", dependencies: ["MonitoringCore", "StatsUI"]),
+        .target(name: "PopupUI", dependencies: ["MonitoringCore"]),
+        .target(name: "SettingsUI", dependencies: ["MonitoringCore", "StatsUI", "AlertFeature", "PopupUI"]),
         .executableTarget(name: "BetterStats", dependencies: [
-            "MonitoringCore", "CPUFeature", "RAMFeature", "NetworkFeature",
+            "MonitoringCore", "CCPUReport", "CPUFeature", "RAMFeature", "NetworkFeature",
             "SensorsFeature", "StatsUI", "PopupUI", "SettingsUI", "AlertFeature",
         ]),
         .testTarget(name: "MonitoringCoreTests", dependencies: ["MonitoringCore"]),

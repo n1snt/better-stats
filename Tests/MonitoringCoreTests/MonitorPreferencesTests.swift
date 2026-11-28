@@ -11,6 +11,8 @@ final class MonitorPreferencesTests: XCTestCase {
         let preferences = MonitorPreferences(defaults: defaults)
         XCTAssertEqual(Metric.allCases.filter { preferences.isEnabled($0) }, [.cpu, .ram, .network])
         XCTAssertEqual(preferences.interval(for: .cpu), .one)
+        XCTAssertEqual(preferences.interval(for: .disk), .ten)
+        XCTAssertEqual(Metric.allCases, [.cpu, .gpu, .ram, .disk, .sensors, .network, .battery, .bluetooth, .clock])
         XCTAssertEqual(preferences.selectedSensor, "Average System Total")
         preferences.setInterval(.two, for: .cpu)
         preferences.setEnabled(true, for: .sensors)

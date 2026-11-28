@@ -15,6 +15,7 @@ private final class ReportLibrary {
 }
 
 protocol EnergyReporting {
+    var availableKeys: Set<String> { get }
     func watts(at time: Double) -> [String: Double]
 }
 
@@ -30,6 +31,16 @@ final class EnergyReport: EnergyReporting {
     private let subscription: CFTypeRef
     private let sample: Sample, name: Text, unit: Text, value: Integer
     private var last: (joules: [String: Double], time: Double)?
+    let availableKeys: Set<String>
+
+    private static func sensorKey(_ name: String) -> String? {
+        if name.hasSuffix("CPU Energy") { return "CPU Power" }
+        if name.hasSuffix("GPU Energy") { return "GPU Power" }
+        if name.hasPrefix("ANE") { return "ANE Power" }
+        if name.hasPrefix("DRAM") { return "RAM Power" }
+        if name.hasPrefix("PCI"), name.hasSuffix("Energy") { return "PCI Power" }
+        return nil
+    }
 
     init?() {
         guard let library = ReportLibrary(),
@@ -52,6 +63,11 @@ final class EnergyReport: EnergyReporting {
         self.name = name
         self.unit = unit
         self.value = value
+        let items = (channels as NSDictionary)["IOReportChannels"] as? [NSDictionary] ?? []
+        availableKeys = Set(items.compactMap { item in
+            guard let label = name(item as CFDictionary)?.takeUnretainedValue() as String? else { return nil }
+            return Self.sensorKey(label)
+        })
     }
 
     func watts(at time: Double) -> [String: Double] {
@@ -60,17 +76,8 @@ final class EnergyReport: EnergyReporting {
         var joules: [String: Double] = [:]
         for item in items {
             let channel = item as CFDictionary
-            guard let name = name(channel)?.takeUnretainedValue() as String?,
+            guard let name = name(channel)?.takeUnretainedValue() as String?, let key = Self.sensorKey(name),
                   let unit = unit(channel)?.takeUnretainedValue() as String? else { continue }
-            let key: String
-            switch name {
-            case _ where name.hasSuffix("CPU Energy"): key = "CPU Power"
-            case _ where name.hasSuffix("GPU Energy"): key = "GPU Power"
-            case _ where name.hasPrefix("ANE"): key = "ANE Power"
-            case _ where name.hasPrefix("DRAM"): key = "RAM Power"
-            case _ where name.hasPrefix("PCI") && name.hasSuffix("Energy"): key = "PCI Power"
-            default: continue
-            }
             let scale: Double
             switch unit {
             case "mJ": scale = 1e3

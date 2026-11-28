@@ -1,10 +1,10 @@
 import AppKit
 
 @MainActor
-final class HistoryView: NSView {
+public final class HistoryView: NSView {
     private var chart: PopupChart?
 
-    func update(_ chart: PopupChart, title: String) {
+    public func update(_ chart: PopupChart, title: String) {
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel(title)
@@ -17,23 +17,19 @@ final class HistoryView: NSView {
         needsDisplay = true
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    public override func draw(_ dirtyRect: NSRect) {
         let area = bounds.insetBy(dx: 1, dy: 1)
         NSColor.lightGray.withAlphaComponent(0.1).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
         guard let chart, area.width > 0, area.height > 0 else { return }
         guard let range = chart.plotRange else { return }
-        let bottom = range.lowerBound
-        let top = range.upperBound
-        // Scale first so even two opposite finite extremes have a finite span.
-        let scale = max(abs(bottom), abs(top))
         let step = area.width / CGFloat(max(1, chart.capacity - 1))
         let path = NSBezierPath()
-        NSColor.controlAccentColor.set()
+        chart.color.nsColor.set()
         var connected = false
         for (index, value) in chart.samples.enumerated() {
             guard let value else { connected = false; continue }
-            let fraction = scale == 0 ? 0 : (value / scale - bottom / scale) / (top / scale - bottom / scale)
+            let fraction = chart.heightFraction(value, in: range)
             let x = area.maxX - CGFloat(chart.samples.count - 1 - index) * step
             let y = area.minY + fraction * area.height
             let point = NSPoint(x: x, y: y)

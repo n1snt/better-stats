@@ -3,8 +3,11 @@ import AppKit
 /// A fixed-width history of normalized samples, right aligned. Missing samples break the line.
 /// The owner supplies measurements; the chart never schedules a read or a redraw timer.
 @MainActor public final class HistoryChartView: NSView {
-    public let capacity: Int
+    public var capacity: Int { points.count }
     private var points: [Double?]
+    var scale: ChartWidgetOptions.Scale = .none
+    var options: Set<WidgetOption> = [.gradientFill, .box]
+    var valueColor = NSColor.labelColor
     var strokeColor = NSColor.controlAccentColor {
         didSet { if oldValue != strokeColor { needsDisplay = true } }
     }
@@ -13,13 +16,12 @@ import AppKit
     }
 
     public init(capacity: Int = 60) {
-        self.capacity = min(1024, max(1, capacity))
-        points = Array(repeating: nil, count: self.capacity)
+        points = Array(repeating: nil, count: min(1024, max(1, capacity)))
         super.init(frame: .zero)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel("Usage history")
-        setAccessibilityValue(displayText)
+        setAccessibilityValue("Unavailable")
     }
 
     @available(*, unavailable)
@@ -46,34 +48,27 @@ import AppKit
         invalidateChart()
     }
 
+    func resize(to count: Int) {
+        guard count != capacity else { return }
+        points.resizeChart(to: count, padding: nil)
+        needsDisplay = true
+    }
+
     private func invalidateChart() {
-        setAccessibilityValue(displayText)
+        setAccessibilityValue(displayText == "—" ? "Unavailable" : displayText)
         needsDisplay = true
     }
 
     public override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        let box = bounds.insetBy(dx: 0, dy: 2)
-        guard box.width > 2, box.height > 2 else { return }
-        boxColor.setFill()
-        NSBezierPath(roundedRect: box, xRadius: 2, yRadius: 2).fill()
-        strokeColor.set()
-        let plot = box.insetBy(dx: 1, dy: 1)
-        let line = NSBezierPath()
-        var connected = false
-        for (index, value) in points.enumerated() {
-            guard let value else { connected = false; continue }
-            let x = capacity > 1 ? plot.minX + plot.width * CGFloat(index) / CGFloat(capacity - 1) : plot.maxX
-            let p = NSPoint(x: x, y: plot.minY + value * plot.height)
-            if connected {
-                line.line(to: p)
-            } else {
-                NSBezierPath(ovalIn: NSRect(x: x - 0.75, y: p.y - 0.75, width: 1.5, height: 1.5)).fill()
-                line.move(to: p)
-            }
-            connected = true
+        var box = bounds.insetBy(dx: 0.5, dy: 2)
+        if options.contains(.value) {
+            WidgetFace.text(displayText, 8, .regular, valueColor, at: box.maxX - 1, bounds.maxY - 4.5, alignment: .right)
+            box.size.height -= 8
         }
-        line.lineWidth = 1
-        line.stroke()
+        guard box.width > 2, box.height > 2 else { return }
+        WidgetChartTrace.background(in: box, fill: boxColor, frame: options.contains(.frame))
+        WidgetChartTrace.draw(points, value: { $0 }, in: box.insetBy(dx: 1, dy: 1), color: strokeColor,
+                              scale: scale, floor: 0.01, gradient: options.contains(.gradientFill))
     }
 }

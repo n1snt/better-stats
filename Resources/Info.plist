@@ -13,5 +13,7 @@
     <key>LSMinimumSystemVersion</key><string>12.0</string>
     <key>LSUIElement</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>Read connected device battery levels. Find nearby Bluetooth LE battery devices only when you choose Find devices.</string>
+    <key>NSBluetoothPeripheralUsageDescription</key><string>Read connected device battery levels. Find nearby Bluetooth LE battery devices only when you choose Find devices.</string>
 </dict>
 </plist>

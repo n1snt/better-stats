@@ -2,12 +2,17 @@ import MonitoringCore
 import SwiftUI
 
 extension Metric {
-    var settingsIdentity: (symbol: String, color: Color, description: String) {
+    var settingsIdentity: (symbol: String, color: Color) {
         switch self {
-        case .cpu: ("cpu", .indigo, "See how much processing power your apps are using.")
-        case .ram: ("memorychip", .green, "See how much memory is in use and check memory pressure.")
-        case .network: ("network", .blue, "Track upload and download speeds on your network interface.")
-        case .sensors: ("thermometer", .orange, "Check readings from your Mac’s available hardware sensors.")
+        case .cpu: ("cpu", .indigo)
+        case .gpu: ("square.stack.3d.up", .purple)
+        case .ram: ("memorychip", .green)
+        case .disk: ("internaldrive", .gray)
+        case .sensors: ("thermometer", .orange)
+        case .network: ("network", .blue)
+        case .battery: ("battery.75", .green)
+        case .bluetooth: ("dot.radiowaves.left.and.right", .cyan)
+        case .clock: ("clock", .pink)
         }
     }
 }

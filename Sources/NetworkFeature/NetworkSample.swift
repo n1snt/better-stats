@@ -1,13 +1,32 @@
 import Foundation
 
 public struct NetworkSample: Sendable {
-    public let interfaceName: String
-    public let receivedBytesPerSecond: Double
-    public let sentBytesPerSecond: Double
+    public let interfaceName: String?
+    public internal(set) var topProcesses: NetworkProcessList = .hidden
+    public private(set) var connected: Bool?
+    public var widgetText: String?
+    public var latencyHistory: [Double?]?
+
+    public func withConnectivity(_ status: NetworkProbeResult?) -> Self {
+        var sample = self
+        switch status {
+        case .reachable: sample.connected = true
+        case .unreachable: sample.connected = false
+        case .unavailable, nil: sample.connected = nil
+        }
+        return sample
+    }
+    public private(set) var receivedBytesPerSecond: Double
+    public private(set) var sentBytesPerSecond: Double
     /// Sum of measured intervals, not the kernel's lifetime counters.
     public let totalReceivedBytes: UInt64
     public let totalSentBytes: UInt64
     let elapsed: TimeInterval
+
+    mutating func adjustVPNBandwidth() {
+        receivedBytesPerSecond /= 2
+        sentBytesPerSecond /= 2
+    }
 }
 
 public enum NetworkReadError: Error, Equatable {
@@ -16,6 +35,7 @@ public enum NetworkReadError: Error, Equatable {
     case systemError(Int32)
     case awaitingBaseline
     case counterDiscontinuity
+    case processesUnavailable
 }
 
 struct InterfaceCounters {
@@ -34,7 +54,7 @@ struct NetworkAccumulator {
 
     mutating func invalidate() { previous = nil }
 
-    mutating func record(_ counters: InterfaceCounters, on name: String, at time: UInt64) throws -> NetworkSample {
+    mutating func record(_ counters: InterfaceCounters, on name: String?, at time: UInt64) throws -> NetworkSample {
         let last = previous
         previous = (counters, time)
         guard let (old, start) = last else { throw NetworkReadError.awaitingBaseline }

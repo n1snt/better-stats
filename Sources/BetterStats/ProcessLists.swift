@@ -17,13 +17,14 @@ actor ProcessLists {
                 let reader = cpu ?? CPUProcessReader()
                 cpu = reader
                 return try reader.read(limit: limit).map {
-                    PopupRow($0.name, "\($0.usagePercent.formatted(.number.precision(.fractionLength(1))))%", processID: $0.pid)
+                    PopupRow($0.name, "\($0.usagePercent.formatted(.number.precision(.fractionLength(1))))%",
+                             processID: $0.pid, processStart: .wallClock(seconds: $0.startSeconds, microseconds: $0.startMicroseconds))
                 }
             case .ram:
                 return try await RAMReader().topProcesses(limit: limit, combined: combined).map {
-                    PopupRow($0.name, $0.formattedMemory, processID: $0.pid)
+                    PopupRow($0.name, $0.formattedMemory, processID: $0.pid, processStart: $0.startTime.map(ProcessStart.absolute))
                 }
-            default: return []
+            case .gpu, .disk, .network, .sensors, .battery, .bluetooth, .clock: return []
             }
         } catch CPUReadError.noInterval {
             return nil

@@ -1,6 +1,6 @@
 import AppKit
 import MonitoringCore
-import SettingsUI
+@testable import SettingsUI
 import XCTest
 
 @MainActor
@@ -9,6 +9,8 @@ final class SettingsWindowTests: XCTestCase {
     // writing a setting. Better Stats puts the same action in the detail header.
     func testSidebarRetargetsDetailSwitchWithoutWritingSettings() throws {
         _ = NSApplication.shared
+        let restore = activateAccessibility()
+        defer { restore() }
         var selected: [Metric] = []
         var actions: [SettingsAction] = []
         let intervals: [Metric: SampleInterval] = [.cpu: .one, .ram: .two, .network: .five, .sensors: .ten]
@@ -17,7 +19,8 @@ final class SettingsWindowTests: XCTestCase {
         let window = try XCTUnwrap(controller.window)
         window.layoutIfNeeded()
         let sidebar = try XCTUnwrap(sidebar(in: try XCTUnwrap(window.contentView)))
-        XCTAssertEqual(sidebar.numberOfRows, 5)
+        let modules: [Metric] = [.cpu, .gpu, .ram, .disk, .sensors, .network, .battery, .bluetooth, .clock]
+        XCTAssertEqual(sidebar.numberOfRows, modules.count + 1)
         let firstRowHeight = sidebar.rect(ofRow: 0).height
         XCTAssertGreaterThanOrEqual(firstRowHeight, 38)
         for row in 1..<sidebar.numberOfRows {
@@ -27,7 +30,12 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(window.title, "Better Stats")
         XCTAssertTrue(selected.isEmpty)
 
-        for (row, metric) in Metric.allCases.enumerated() {
+        let moduleControl: [Metric: String] = [
+            .cpu: "Update interval", .gpu: "GPU to show", .ram: "Update interval", .disk: "Disk to show",
+            .sensors: "Sensor to show", .network: "Network interface", .battery: "Time format",
+            .bluetooth: "Connected devices", .clock: "Menu bar clocks"
+        ]
+        for (row, metric) in modules.enumerated() {
             if row == 0 {
                 XCTAssertTrue(window.makeFirstResponder(sidebar))
                 let arrow = String(UnicodeScalar(NSDownArrowFunctionKey)!)
@@ -38,26 +46,32 @@ final class SettingsWindowTests: XCTestCase {
             } else {
                 sidebar.selectRowIndexes(IndexSet(integer: row + 1), byExtendingSelection: false)
             }
-            let interval = try XCTUnwrap(intervals[metric])
-            XCTAssertTrue(rendered(["\(interval.rawValue) sec"], in: window))
+            if let interval = intervals[metric] {
+                XCTAssertTrue(rendered(["\(interval.rawValue) sec"], in: window))
+            }
             _ = try enableSwitch(metric, on: [.cpu, .network].contains(metric), in: window)
+            XCTAssertTrue(rendered([try XCTUnwrap(moduleControl[metric])], in: window), "Module controls for \(metric.rawValue)")
+            let expected = ["Module", "Widgets", "Popup"] + (metric == .clock ? [] : ["Notifications"])
+            let tabs = try tabControl(in: window)
+            XCTAssertEqual((0..<tabs.segmentCount).compactMap { tabs.label(forSegment: $0) }, expected)
+            XCTAssertEqual(tabs.selectedSegment, 0)
             XCTAssertEqual(window.title, "Better Stats")
             XCTAssertEqual(sidebar.selectedRow, row + 1)
         }
-        XCTAssertEqual(selected, Metric.allCases)
+        XCTAssertEqual(selected, modules)
         XCTAssertEqual(actions, [])
 
-        let toggle = try enableSwitch(.sensors, on: false, in: window)
-        toggle.performClick(nil)
-        XCTAssertEqual(actions, [.setEnabled(.sensors, true)])
+        let toggle = try enableSwitch(.clock, on: false, in: window)
+        XCTAssertEqual(toggle.accessibilityPerformPress?(), true)
+        XCTAssertEqual(actions, [.setEnabled(.clock, true)])
         // External acceptance of the user's change, then an external change back.
-        controller.update(.init(enabled: [.sensors], intervals: [:], paused: false))
-        _ = try enableSwitch(.sensors, on: true, in: window)
+        controller.update(.init(enabled: [.clock], intervals: [:], paused: false))
+        _ = try enableSwitch(.clock, on: true, in: window)
         controller.update(.init(enabled: [], intervals: [:], paused: true))
-        _ = try enableSwitch(.sensors, on: false, in: window)
-        XCTAssertEqual(sidebar.selectedRow, 4)
-        XCTAssertEqual(selected, Metric.allCases)
-        XCTAssertEqual(actions, [.setEnabled(.sensors, true)])
+        _ = try enableSwitch(.clock, on: false, in: window)
+        XCTAssertEqual(sidebar.selectedRow, modules.count)
+        XCTAssertEqual(selected, modules)
+        XCTAssertEqual(actions, [.setEnabled(.clock, true)])
         XCTAssertFalse(window.isVisible)
     }
 
@@ -65,14 +79,8 @@ final class SettingsWindowTests: XCTestCase {
     // Quit in a horizontal footer. Links here must go to the Better Stats repo.
     func testFooterActionsNavigateWithoutChangingModuleSettings() throws {
         _ = NSApplication.shared
-        // SwiftUI creates its offscreen button AX nodes only with accessibility active.
-        // This attribute on the test process has no NSAccessibilityProtocol setter.
-        let attribute = "AXEnhancedUserInterface"
-        let previous = NSApp.perform(NSSelectorFromString("accessibilityAttributeValue:"), with: attribute)?
-            .takeUnretainedValue()
-        let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
-        NSApp.perform(setter, with: true, with: attribute)
-        defer { NSApp.perform(setter, with: previous, with: attribute) }
+        let restore = activateAccessibility()
+        defer { restore() }
         var quits = 0
         var urls: [URL] = []
         var actions: [SettingsAction] = []
@@ -115,6 +123,8 @@ final class SettingsWindowTests: XCTestCase {
 
     func testOpenModuleAndReopenOnDashboard() throws {
         _ = NSApplication.shared
+        let restore = activateAccessibility()
+        defer { restore() }
         var selected: [Metric] = []
         let controller = SettingsWindow(model: .init(enabled: [], intervals: [:], paused: false),
                                         onSelectModule: { selected.append($0) },
@@ -124,7 +134,7 @@ final class SettingsWindowTests: XCTestCase {
         controller.open(module: .network)
         let list = try XCTUnwrap(sidebar(in: try XCTUnwrap(window.contentView)))
         _ = try enableSwitch(.network, on: false, in: window)
-        XCTAssertEqual(list.selectedRow, 3)
+        XCTAssertEqual(list.selectedRow, 6)
         let shortcut = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
             timestamp: 0, windowNumber: window.windowNumber, context: nil,
             characters: ",", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43))
@@ -153,7 +163,7 @@ final class SettingsWindowTests: XCTestCase {
         let window = try XCTUnwrap(controller.window)
         window.layoutIfNeeded()
         let list = try XCTUnwrap(sidebar(in: try XCTUnwrap(window.contentView)))
-        list.selectRowIndexes(IndexSet(integer: 4), byExtendingSelection: false)
+        list.selectRowIndexes(IndexSet(integer: 5), byExtendingSelection: false)
         XCTAssertTrue(rendered(["Original sensor", "2 sec"], in: window))
         controller.update(model(nil, .five))
         XCTAssertTrue(rendered(["\(key) (unavailable)", "5 sec"], in: window))
@@ -168,6 +178,8 @@ final class SettingsWindowTests: XCTestCase {
     // Switching modules or accepting an external edit must not rewrite the color.
     func testMenuBarColorTracksModuleAndExternalUpdates() throws {
         _ = NSApplication.shared
+        let restore = activateAccessibility()
+        defer { restore() }
         var actions: [SettingsAction] = []
         var model = SettingsModel(enabled: [], intervals: [:], paused: false,
                                   colors: [.cpu: .blue, .ram: .pressure])
@@ -177,15 +189,132 @@ final class SettingsWindowTests: XCTestCase {
         window.layoutIfNeeded()
         let list = try XCTUnwrap(sidebar(in: root))
         list.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        try selectTab("Widgets", in: window)
         XCTAssertTrue(rendered(["Blue"], in: window))
-        list.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
-        XCTAssertTrue(rendered(["Based on pressure"], in: window))
         list.selectRowIndexes(IndexSet(integer: 3), byExtendingSelection: false)
+        XCTAssertTrue(rendered(["Based on pressure"], in: window))
+        list.selectRowIndexes(IndexSet(integer: 6), byExtendingSelection: false)
         XCTAssertTrue(rendered(["Automatic"], in: window))
         model = .init(enabled: [], intervals: [:], paused: true, colors: [.network: .accent])
         controller.update(model)
         XCTAssertTrue(rendered(["System accent"], in: window))
         XCTAssertEqual(actions, [])
+    }
+
+    // Reference: Kit/module/window.swift: only the selected tab is shown;
+    // Clock/config.plist omits Notifications. Bluetooth also gets our Popup visibility settings.
+    func testModuleAndNotificationControlsAndUnsupportedTabFallback() throws {
+        _ = NSApplication.shared
+        let restore = activateAccessibility()
+        defer { restore() }
+        var actions: [SettingsAction] = []
+        let model = SettingsModel(enabled: [.ram], intervals: [.ram: .five], paused: false,
+                                  processLimits: [.ram: 8], processIntervals: [.ram: .ten],
+                                  notifications: [.ram: [.init(.ramUsed, title: "Usage", setting: .init(enabled: false, level: 85))]])
+        let controller = SettingsWindow(model: model, onAction: { actions.append($0) })
+        let window = try XCTUnwrap(controller.window)
+        window.layoutIfNeeded()
+        let list = try XCTUnwrap(sidebar(in: try XCTUnwrap(window.contentView)))
+        list.selectRowIndexes(IndexSet(integer: 3), byExtendingSelection: false)
+        XCTAssertTrue(rendered(["5 sec", "10 sec", "8"], in: window))
+        let combined = try findSwitch("Combined processes", on: false, in: window)
+        XCTAssertEqual(combined.accessibilityPerformPress?(), true)
+        try selectTab("Notifications", in: window)
+        let notification = try findSwitch("Usage notification", on: false, in: window)
+        XCTAssertEqual(notification.accessibilityPerformPress?(), true)
+        XCTAssertEqual(actions, [.setCombinedRAMProcesses(true), .setAlertThreshold(.ram, percent: 85)])
+
+        try selectTab("Popup", in: window)
+        XCTAssertTrue(rendered(["Visible sections", "Top processes"], in: window))
+        list.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        XCTAssertTrue(rendered(["Average load", "Per-core usage", "Top processes"], in: window))
+        try selectTab("Notifications", in: window)
+        list.selectRowIndexes(IndexSet(integer: 9), byExtendingSelection: false)
+        _ = try enableSwitch(.clock, on: false, in: window)
+        XCTAssertEqual(try tabControl(in: window).selectedSegment, 0)
+        try selectTab("Popup", in: window)
+        list.selectRowIndexes(IndexSet(integer: 8), byExtendingSelection: false)
+        _ = try enableSwitch(.bluetooth, on: false, in: window)
+        XCTAssertEqual(try tabControl(in: window).selectedSegment, 2)
+        XCTAssertTrue(rendered(["Visible sections", "Devices"], in: window))
+        XCTAssertEqual(actions.count, 2)
+    }
+
+    private func tabControl(in window: NSWindow) throws -> NSSegmentedControl {
+        try XCTUnwrap(query(window) { nodes in
+            nodes.compactMap { $0 as? NSSegmentedControl }.first { $0.label(forSegment: 0) == "Module" }
+        }, "Module settings tabs")
+    }
+
+    func testLivePreviewRequestsOnlyTheVisibleExpandedEnabledModule() throws {
+        _ = NSApplication.shared
+        let restore = activateAccessibility()
+        defer { restore() }
+        var requests: [Metric] = []
+        let controller = SettingsWindow(model: .init(enabled: [.cpu, .ram], intervals: [:], paused: false),
+                                       cachedPreview: { module in
+            requests.append(module)
+            return [.init(title: "Sample", rows: [.init(module.rawValue, "\(module.rawValue) sample \(requests.count)")])]
+        }, onAction: { _ in XCTFail("Preview navigation must not change preferences") })
+        let window = try XCTUnwrap(controller.window)
+        defer { window.orderOut(nil) }
+        func previewButton(_ title: String) throws -> AnyObject {
+            try XCTUnwrap(query(window) { nodes in nodes.first {
+                $0.accessibilityRole?() == .button && $0.accessibilityLabel?() == title
+            } })
+        }
+        // WindowServer marks windows in a headless XCTest session fully occluded.
+        // Simulate only exposure; order out, close, reopen and navigation are real AppKit events.
+        controller.isUnobscured = { _ in true }
+        controller.open(module: .cpu)
+        controller.sampleDidChange(.cpu)
+        XCTAssertTrue(requests.isEmpty)
+        XCTAssertEqual(try previewButton("Show live preview").accessibilityPerformPress?(), true)
+        XCTAssertTrue(rendered(["CPU sample 1"], in: window))
+        XCTAssertEqual(requests, [.cpu])
+
+        controller.sampleDidChange(.ram)
+        controller.sampleDidChange(.cpu)
+        XCTAssertTrue(rendered(["CPU sample 2"], in: window))
+        XCTAssertEqual(requests, [.cpu, .cpu])
+        controller.open(module: .ram)
+        controller.sampleDidChange(.cpu)
+        XCTAssertEqual(requests, [.cpu, .cpu, .ram])
+        window.orderOut(nil)
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, 3)
+        controller.open(module: .ram)
+        XCTAssertTrue(rendered(["RAM sample 4"], in: window))
+
+        controller.isUnobscured = { _ in false }
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, 4)
+        controller.isUnobscured = { _ in true }
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        XCTAssertTrue(rendered(["RAM sample 5"], in: window))
+
+        let beforeClose = requests.count
+        window.close()
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, beforeClose)
+        controller.open(module: .ram)
+        XCTAssertEqual(try previewButton("Hide live preview").accessibilityPerformPress?(), true)
+        let beforeCollapse = requests.count
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, beforeCollapse)
+        XCTAssertEqual(try previewButton("Show live preview").accessibilityPerformPress?(), true)
+        controller.update(.init(enabled: [], intervals: [:], paused: false))
+        let afterDisable = requests.count
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, afterDisable)
+        _ = try tabControl(in: window)
+    }
+
+    private func selectTab(_ label: String, in window: NSWindow) throws {
+        let control = try tabControl(in: window)
+        control.selectedSegment = try XCTUnwrap((0..<control.segmentCount).first { control.label(forSegment: $0) == label })
+        XCTAssertTrue(control.sendAction(control.action, to: control.target))
     }
 
     private func sidebar(in root: NSView) -> NSTableView? {
@@ -197,25 +326,43 @@ final class SettingsWindowTests: XCTestCase {
     }
 
     private func enableSwitch(_ module: Metric, on: Bool, in window: NSWindow,
-                              file: StaticString = #filePath, line: UInt = #line) throws -> NSSwitch {
-        let toggle: NSSwitch? = query(window) { nodes in
-            // The fixtures omit alerts and process settings, so there is exactly
-            // one detail switch. Its hosted AppKit role is AXButton on macOS 27.
-            let switches = nodes.compactMap { $0 as? NSSwitch }
-            guard switches.count == 1, let control = switches.first,
-                  [.checkBox, .button].contains(control.accessibilityRole()) else { return nil }
-            let value: Any? = (control as AnyObject).accessibilityValue?()
-            guard (value as? NSNumber)?.intValue == (on ? 1 : 0) else { return nil }
-            return control
+                              file: StaticString = #filePath, line: UInt = #line) throws -> AnyObject {
+        try findSwitch("Enable \(module.rawValue)", on: on, in: window, file: file, line: line)
+    }
+
+    private func findSwitch(_ label: String, on: Bool, in window: NSWindow,
+                            file: StaticString = #filePath, line: UInt = #line) throws -> AnyObject {
+        let toggle: AnyObject? = query(window) { nodes in
+            nodes.first { node in
+                let value: Any? = node.accessibilityValue?()
+                return node.accessibilityRole?() == .checkBox &&
+                    [node.accessibilityLabel?(), node.accessibilityTitle?()].contains(label) &&
+                    (value as? NSNumber)?.intValue == (on ? 1 : 0)
+            }
         }
-        return try XCTUnwrap(toggle, "Enable \(module.rawValue) switch with value \(on)", file: file, line: line)
+        return try XCTUnwrap(toggle, "\(label) switch with value \(on)", file: file, line: line)
+    }
+
+    // SwiftUI only creates offscreen AX controls when accessibility is active.
+    private func activateAccessibility() -> () -> Void {
+        let attribute = "AXEnhancedUserInterface"
+        let previous = NSApp.perform(NSSelectorFromString("accessibilityAttributeValue:"), with: attribute)?
+            .takeUnretainedValue()
+        let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+        NSApp.perform(setter, with: true, with: attribute)
+        return { NSApp.perform(setter, with: previous, with: attribute) }
     }
 
     private func rendered(_ expected: Set<String>, in window: NSWindow) -> Bool {
         query(window) { nodes in
             let text = nodes.flatMap { node -> [String] in
-                let value: Any? = node.accessibilityValue?()
-                return [node.accessibilityTitle?(), node.accessibilityLabel?(), value as? String].compactMap { $0 }
+                // Some SwiftUI nodes return an attributed title despite AppKit's String declaration.
+                ["accessibilityTitle", "accessibilityLabel", "accessibilityValue"].compactMap {
+                    let selector = NSSelectorFromString($0)
+                    guard node.responds(to: selector),
+                          let value = node.perform(selector)?.takeUnretainedValue() else { return nil }
+                    return value as? String ?? (value as? NSAttributedString)?.string
+                }
             }
             return expected.isSubset(of: text) ? true : nil
         } ?? false

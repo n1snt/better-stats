@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 @MainActor
 final class PopupBody: NSView {
@@ -12,10 +13,18 @@ final class PopupBody: NSView {
         let chart: HistoryView?
         let rows: [PopupValueRow]
         let loading: PopupLoadingView?
+        let month: ClockPopupCalendar?
+        let clocks: [NSHostingView<ClockPopupRow>]
     }
     private var sections: [Section] = []
+    private var model: PopupModel?
+    private var ranking = PopupProcessRanking()
     private var summaryView: PopupSummaryView?
-    private var processIcons: [Int32: NSImage?] = [:]
+    private struct ProcessKey: Hashable {
+        let pid: Int32
+        let start: ProcessStart?
+    }
+    private var processIcons: [ProcessKey: NSImage?] = [:]
     var loadIcon: (Int32) -> NSImage? = { NSRunningApplication(processIdentifier: $0)?.icon }
     var loadingAnimationsEnabled = false {
         didSet {
@@ -26,10 +35,13 @@ final class PopupBody: NSView {
 
     /// Reuse controls for changing values and labels, including reordered process lists.
     func update(_ model: PopupModel) {
+        self.model = model
+        if !model.sections.contains(where: { $0.title == "Top processes" }) { ranking = PopupProcessRanking() }
         var identitiesChanged = false
         let sectionsChanged = sections.count != model.sections.count || zip(sections, model.sections).contains {
             $0.rows.count != $1.rows.count || ($0.chart == nil) != ($1.chart == nil)
                 || $0.loading?.reservedRows != $1.loadingState?.reservedRows
+                || ($0.month == nil) != ($1.month == nil) || $0.clocks.count != $1.clocks.count
         }
         if sectionsChanged || (summaryView == nil) != (model.summary == nil) {
             rebuild(model)
@@ -38,20 +50,36 @@ final class PopupBody: NSView {
         if let summary = model.summary { summaryView?.update(summary) }
         for (section, data) in zip(sections, model.sections) {
             section.heading.update(data.title)
+            if let month = data.month { section.month?.update(month) }
+            for (view, clock) in zip(section.clocks, data.clocks) where view.rootView.clock != clock {
+                view.rootView = ClockPopupRow(clock: clock)
+            }
             if let loading = data.loadingState { section.loading?.update(message: loading.message) }
             if let chart = data.chart { section.chart?.update(chart, title: data.title) }
-            for (view, row) in zip(section.rows, data.rows) {
-                if view.processID != row.processID { identitiesChanged = true }
-                view.update(row)
+            let top = data.title == "Top processes"
+            let rows = top ? ranking.display(data.rows) : data.rows
+            for (index, pair) in zip(section.rows, rows).enumerated() {
+                let (view, row) = pair
+                if view.processID != row.processID || view.processStart != row.processStart { identitiesChanged = true }
+                view.update(row, locked: top && ranking.locked(index))
+                if top && row.processStart != nil && view.toggleLock == nil {
+                    view.toggleLock = { [weak self, weak view] selected in
+                        guard let self, let model = self.model, view?.processID == selected.processID,
+                              view?.processStart == selected.processStart else { return }
+                        ranking.toggle(index, row: selected)
+                        update(model)
+                    }
+                }
             }
         }
         if identitiesChanged {
-            var current: [Int32: NSImage?] = [:]
+            var current: [ProcessKey: NSImage?] = [:]
             for section in sections {
                 for row in section.rows {
                     guard let id = row.processID else { continue }
-                    let icon = current[id] ?? processIcons[id] ?? loadIcon(id)
-                    current.updateValue(icon, forKey: id) // Cache missing daemon icons too.
+                    let key = ProcessKey(pid: id, start: row.processStart)
+                    let icon = current[key] ?? processIcons[key] ?? loadIcon(id)
+                    current.updateValue(icon, forKey: key) // Cache missing daemon icons too.
                     row.setIcon(icon)
                 }
             }
@@ -76,7 +104,17 @@ final class PopupBody: NSView {
         if let summaryView { place(summaryView, height: 90) }
         sections = model.sections.enumerated().map { index, data in
             let heading = PopupSectionHeading()
-            place(heading, height: 30)
+            let month = data.month.map { snapshot in
+                let view = sections.lazy.compactMap(\.month).first ?? ClockPopupCalendar(snapshot)
+                place(view, height: 178)
+                return view
+            }
+            if month == nil { place(heading, height: 30) }
+            let clocks = data.clocks.map { clock in
+                let view = NSHostingView(rootView: ClockPopupRow(clock: clock))
+                place(view, height: 44, inset: 4)
+                return view
+            }
 
             let chart = data.chart.map { _ in HistoryView() }
             if let chart {
@@ -97,7 +135,7 @@ final class PopupBody: NSView {
                 view.setAnimating(loadingAnimationsEnabled)
                 return view
             }
-            return Section(heading: heading, chart: chart, rows: rows, loading: loading)
+            return Section(heading: heading, chart: chart, rows: rows, loading: loading, month: month, clocks: clocks)
         }
         setFrameSize(NSSize(width: frame.width, height: y))
     }
