@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        order: ['default 1', '1 default']
+        order: ['UDZO ULFO UDRO', 'UDRO ULFO UDZO']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -67,9 +67,9 @@ jobs:
         run: |
           ditto -x -k "$RUNNER_TEMP/input/app.zip" "$RUNNER_TEMP/input"
           version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
-          for level in $ORDER; do
-            echo "PACKAGE START $level"
-            time BENCHMARK_COMPRESSION="$level" scripts/release-package "$version" "$RUNNER_TEMP/input/Better Stats.app"
+          for format in $ORDER; do
+            echo "PACKAGE START $format"
+            time BENCHMARK_DMG_FORMAT="$format" scripts/release-package "$version" "$RUNNER_TEMP/input/Better Stats.app"
             stat -f 'DMG_BYTES %z' ".build/releases/Better-Stats-$version-universal.dmg"
-            echo "PACKAGE END $level"
+            echo "PACKAGE END $format"
           done
