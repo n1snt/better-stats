@@ -18,6 +18,9 @@ import Testing
     items.configure(enabled: metrics, paused: false, styles: [.cpu: .label], colors: [.cpu: .indigo], combined: true)
     let group = try #require(items.combinedItem)
     let anchor = try #require(group.item.button)
+    // Stats/Views/CombinedView.swift also sets a native image underneath its custom widgets.
+    let mirrorImage = try #require(anchor.image)
+    #expect(mirrorImage.size.height == NSStatusBar.system.thickness)
     let sections = try #require(anchor.accessibilityChildren() as? [NSButton])
     #expect(sections.map { $0.accessibilityLabel() } == metrics.map(\.rawValue))
     let views = try sections.map { try #require($0.subviews.compactMap { $0 as? MenuBarWidget }.first) }
