@@ -10,7 +10,10 @@ struct ModuleSample: Sendable {
     var readRate: Double? = nil
     var writeRate: Double? = nil
     var sections: [PopupSection] = []
+    var detailsLoaded = false
     var isBatteryPowered: Bool? = nil
     var isCharging: Bool? = nil
+    var batteryMinutes: Int? = nil
+    var isChargeHeld: Bool? = nil
     var bluetoothDevices: [BluetoothBatterySample] = []
 }

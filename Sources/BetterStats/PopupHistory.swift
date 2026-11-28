@@ -51,7 +51,7 @@ struct PopupHistory {
         next = retained.count % newCapacity
     }
 
-    private mutating func append(_ first: Double?, _ second: Double? = nil) {
+    mutating func append(_ first: Double?, _ second: Double? = nil) {
         let point = Point(first: first, second: second)
         if points.count < capacity { points.append(point) } else { points[next] = point }
         next = (next + 1) % capacity

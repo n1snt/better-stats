@@ -58,7 +58,7 @@ final class BluetoothReader {
                 matched.insert(devices[index].id)
             }
         }
-        if defaults.bool(forKey: BluetoothLE.enabledKey) {
+        if defaults.bool(forKey: BluetoothLE.enabledKey), BluetoothLE.activation.active {
             let session = le ?? BluetoothLESession(defaults: defaults)
             le = session
             BluetoothDeviceSample.mergeLE(session.samples(refresh: refresh), into: &devices)

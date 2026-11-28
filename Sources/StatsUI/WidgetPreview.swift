@@ -47,7 +47,7 @@ public struct WidgetPreview: NSViewRepresentable {
         case .gpu: return .moduleValue(module: module, text: "32%", lines: [], fraction: 0.32, readRate: nil, writeRate: nil)
         case .disk: return .moduleValue(module: module, text: "47.85 GB", lines: ["47.85 GB", "184.84 GB"],
                                         fraction: 0.36, readRate: 5e6, writeRate: 1e6)
-        case .battery: return .moduleValue(module: module, text: "72%", lines: ["72%", "6:55"], fraction: 0.72, readRate: nil, writeRate: nil)
+        case .battery: return .battery(.init(level: 0.72, minutes: 415, onBattery: true, text: "72%"))
         case .bluetooth: return .moduleValue(module: module, text: "98%", lines: ["98%"], fraction: nil, readRate: nil, writeRate: nil)
         case .clock: return .moduleValue(module: module, text: "13:45", lines: ["23.03.2023 13:45"], fraction: nil, readRate: nil, writeRate: nil)
         }

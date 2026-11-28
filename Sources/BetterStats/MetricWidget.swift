@@ -92,6 +92,10 @@ final class MetricWidget {
         case let .sensors(value):
             sensorSample = value
             measurement = sensorWidgetMeasurement(value, temperature: temperature, fanPercentage: fanPercentage)
+        case let .module(sample) where sample.metric == .battery:
+            measurement = .battery(.init(level: sample.fraction, minutes: sample.batteryMinutes,
+                                         onBattery: sample.isBatteryPowered, charging: sample.isCharging,
+                                         held: sample.isChargeHeld, text: sample.text))
         case let .module(sample):
             let showRates = sample.metric == .disk && view.style == .speed
             measurement = .moduleValue(module: sample.metric.widgetModule, text: sample.text, lines: sample.lines,

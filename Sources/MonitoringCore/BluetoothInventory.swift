@@ -10,6 +10,17 @@ public struct BluetoothIdentity: Identifiable, Equatable, Sendable {
 public enum BluetoothLE {
     public static let enabledKey = "Bluetooth_LEBatteryService"
     public static let discover = Notification.Name("BetterStats.DiscoverBatteryService")
+    /// A backup may enable the preference, but cannot authorize GATT access for this run.
+    public final class Activation: @unchecked Sendable {
+        private let lock = NSLock()
+        private var enabled = false
+        public init() {}
+        public var active: Bool {
+            get { lock.withLock { enabled } }
+            set { lock.withLock { enabled = newValue } }
+        }
+    }
+    public static let activation = Activation()
     public enum Status: Equatable, Sendable {
         case inactive, unavailable(String), ready(String), searching
     }

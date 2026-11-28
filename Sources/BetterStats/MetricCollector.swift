@@ -74,27 +74,33 @@ actor MetricCollector {
             case .gpu:
                 let reader = gpu ?? GPUReader()
                 gpu = reader
-                return .module(try reader.read(details: popupVisible))
+                return try moduleReading(details: popupVisible, read: reader.read)
             case .disk:
                 let reader = disk ?? DiskReader()
                 disk = reader
-                return .module(try reader.read(details: popupVisible))
+                return try moduleReading(details: popupVisible, read: reader.read)
             case .battery:
                 let reader = battery ?? BatteryReader()
                 battery = reader
-                return .module(try reader.read(details: popupVisible))
+                return try moduleReading(details: popupVisible, read: reader.read)
             case .bluetooth:
                 let reader = bluetooth ?? BluetoothReader()
                 bluetooth = reader
-                return .module(try reader.read(details: popupVisible))
+                return try moduleReading(details: popupVisible, read: reader.read)
             case .clock:
                 let reader = clock ?? ClockReader()
                 clock = reader
-                return .module(try reader.read(details: popupVisible))
+                return try moduleReading(details: popupVisible, read: reader.read)
             }
         } catch {
             return .unavailable(metric, String(describing: error))
         }
+    }
+
+    private func moduleReading(details: Bool, read: (Bool) throws -> ModuleSample) throws -> MetricReading {
+        var sample = try read(details)
+        sample.detailsLoaded = details
+        return .module(sample)
     }
 
     private func networkReader() throws -> NetworkReader {

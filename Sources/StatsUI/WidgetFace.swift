@@ -2,8 +2,9 @@ import AppKit
 
 /// The visible strings and direction colors, not the raw sample.
 enum WidgetFace: Equatable {
-    case mini(String), speed(String, NSColor, String, NSColor), stack([String]), line, label, icon
+    case mini(String), speed(SpeedWidgetFace), stack([String]), line, label, icon
     case text(String), memory(String, String), gauge(WidgetGauge), activity
+    case battery(BatteryWidgetFace)
 
     static let inset: CGFloat = 3
 
@@ -11,10 +12,8 @@ enum WidgetFace: Equatable {
         let content: CGFloat
         switch self {
         case .mini(let value): content = options.contains(.label) ? max(31, Self.miniWidth(value, module)) : Self.width(value, 13)
-        case .speed(let up, _, let down, _):
-            content = 8 + max(options.contains(.units) ? 48 : 30,
-                              Self.width(Self.speedValue(up, options), 9, .light),
-                              Self.width(Self.speedValue(down, options), 9, .light))
+        case .speed(let speed): content = speed.width
+        case .battery(let battery): content = battery.width
         case .stack(let values):
             content = max(16, Self.stackColumns(values) { _, _, _ in })
         case .line, .activity:
@@ -43,26 +42,8 @@ enum WidgetFace: Equatable {
             let x = bounds.midX - Self.miniWidth(value, module) / 2
             Self.text(Self.miniLabel(module), 7, .light, .labelColor, at: x, y + 6)
             Self.text(value, 12, .regular, tint, at: x, y - 4)
-        case .speed(let up, let sending, let down, let receiving):
-            let offset: CGFloat = options.contains(.reverseOrder) ? -5 : 5
-            for (value, cy, color, sign) in [(up, y + offset, sending, CGFloat(1)), (down, y - offset, receiving, -1)] {
-                let x = Self.inset + 3
-                if module == .disk { Self.text(sign == 1 ? "W" : "R", 9, .regular, color, at: x, cy, alignment: .center) }
-                else {
-                    let tip = NSPoint(x: x, y: cy + sign * 3.5)
-                    let arrow = NSBezierPath()
-                    arrow.move(to: NSPoint(x: x, y: cy - sign * 3.5))
-                    arrow.line(to: tip)
-                    arrow.move(to: NSPoint(x: x - 2.5, y: cy + sign))
-                    arrow.line(to: tip)
-                    arrow.line(to: NSPoint(x: x + 2.5, y: cy + sign))
-                    arrow.lineCapStyle = .round
-                    arrow.lineJoinStyle = .round
-                    color.setStroke()
-                    arrow.stroke()
-                }
-                Self.text(Self.speedValue(value, options), 9, .light, tint, at: bounds.maxX - Self.inset, cy, alignment: .right)
-            }
+        case .speed(let speed): speed.draw(in: bounds.insetBy(dx: Self.inset, dy: 0))
+        case .battery(let battery): battery.draw(in: bounds.insetBy(dx: Self.inset, dy: 0), tint: tint, automatic: automatic)
         case .stack(let values):
             if values.count == 1 {
                 Self.text(values[0], 13, .regular, tint, at: bounds.midX, y, alignment: .center)
@@ -102,11 +83,6 @@ enum WidgetFace: Equatable {
             let offset = CGFloat(letters.count - 1) / 2 - CGFloat(i)
             text(String(letter), 7, .regular, tint, at: x, y + offset * 7, alignment: .center)
         }
-    }
-
-    private static func speedValue(_ text: String, _ options: Set<WidgetOption>) -> String {
-        guard !options.contains(.units), let space = text.lastIndex(where: \.isWhitespace) else { return text }
-        return String(text[..<space])
     }
 
     private static func miniLabel(_ module: WidgetModule) -> String {

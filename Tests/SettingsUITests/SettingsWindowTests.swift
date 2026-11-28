@@ -1,6 +1,6 @@
 import AppKit
 import MonitoringCore
-import SettingsUI
+@testable import SettingsUI
 import XCTest
 
 @MainActor
@@ -244,6 +244,71 @@ final class SettingsWindowTests: XCTestCase {
         try XCTUnwrap(query(window) { nodes in
             nodes.compactMap { $0 as? NSSegmentedControl }.first { $0.label(forSegment: 0) == "Module" }
         }, "Module settings tabs")
+    }
+
+    func testLivePreviewRequestsOnlyTheVisibleExpandedEnabledModule() throws {
+        _ = NSApplication.shared
+        let restore = activateAccessibility()
+        defer { restore() }
+        var requests: [Metric] = []
+        let controller = SettingsWindow(model: .init(enabled: [.cpu, .ram], intervals: [:], paused: false),
+                                       cachedPreview: { module in
+            requests.append(module)
+            return [.init(title: "Sample", rows: [.init(module.rawValue, "\(module.rawValue) sample \(requests.count)")])]
+        }, onAction: { _ in XCTFail("Preview navigation must not change preferences") })
+        let window = try XCTUnwrap(controller.window)
+        defer { window.orderOut(nil) }
+        func previewButton(_ title: String) throws -> AnyObject {
+            try XCTUnwrap(query(window) { nodes in nodes.first {
+                $0.accessibilityRole?() == .button && $0.accessibilityLabel?() == title
+            } })
+        }
+        // WindowServer marks windows in a headless XCTest session fully occluded.
+        // Simulate only exposure; order out, close, reopen and navigation are real AppKit events.
+        controller.isUnobscured = { _ in true }
+        controller.open(module: .cpu)
+        controller.sampleDidChange(.cpu)
+        XCTAssertTrue(requests.isEmpty)
+        XCTAssertEqual(try previewButton("Show live preview").accessibilityPerformPress?(), true)
+        XCTAssertTrue(rendered(["CPU sample 1"], in: window))
+        XCTAssertEqual(requests, [.cpu])
+
+        controller.sampleDidChange(.ram)
+        controller.sampleDidChange(.cpu)
+        XCTAssertTrue(rendered(["CPU sample 2"], in: window))
+        XCTAssertEqual(requests, [.cpu, .cpu])
+        controller.open(module: .ram)
+        controller.sampleDidChange(.cpu)
+        XCTAssertEqual(requests, [.cpu, .cpu, .ram])
+        window.orderOut(nil)
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, 3)
+        controller.open(module: .ram)
+        XCTAssertTrue(rendered(["RAM sample 4"], in: window))
+
+        controller.isUnobscured = { _ in false }
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, 4)
+        controller.isUnobscured = { _ in true }
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        XCTAssertTrue(rendered(["RAM sample 5"], in: window))
+
+        let beforeClose = requests.count
+        window.close()
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, beforeClose)
+        controller.open(module: .ram)
+        XCTAssertEqual(try previewButton("Hide live preview").accessibilityPerformPress?(), true)
+        let beforeCollapse = requests.count
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, beforeCollapse)
+        XCTAssertEqual(try previewButton("Show live preview").accessibilityPerformPress?(), true)
+        controller.update(.init(enabled: [], intervals: [:], paused: false))
+        let afterDisable = requests.count
+        controller.sampleDidChange(.ram)
+        XCTAssertEqual(requests.count, afterDisable)
+        _ = try tabControl(in: window)
     }
 
     private func selectTab(_ label: String, in window: NSWindow) throws {

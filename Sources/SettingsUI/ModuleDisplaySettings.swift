@@ -100,12 +100,16 @@ struct ModuleDisplaySettings: View {
                     let modes: [WidgetOption] = [.perCore, .hyperthreads, .clusters, .splitValue]
                     ForEach(WidgetOption.options(for: widget, style: style).filter {
                         (!cpuBars || !modes.contains($0)) && (!trace || ($0 != .box && $0 != .frame))
+                            && (style != .speed || $0 != .reverseOrder)
+                            && style != .battery && style != .batteryDetails
                     }, id: \.self) { option in
                         Divider()
                         WidgetOptionRow(module: module, widget: widget, style: style, option: option)
                     }
                     if cpuBars { Divider(); CPUBarRows() }
                     if trace { ChartWidgetSettings(module: module, widget: widget, style: style) }
+                    if style == .speed { SpeedWidgetSettings(module: module, widget: widget) }
+                    if style == .battery || style == .batteryDetails { BatteryAppearanceSettings(style: style) }
                     if module == .ram && style == .text { Divider(); RAMTextFormatRow() }
                     if style == .state {
                         Text(module == .ram ? "The dot follows memory pressure." : "The dot follows connection status.")

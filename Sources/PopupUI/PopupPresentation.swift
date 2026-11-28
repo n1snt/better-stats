@@ -9,9 +9,11 @@ extension PopupModel {
         if prefs.metric == .ram, let i = sections.firstIndex(where: { $0.visibilityTitle == "Memory breakdown" }) {
             sections[i] = sections[i].stylingMemoryLegend(prefs)
         }
-        if prefs.reverseOrder, let first = sections.firstIndex(where: { $0.chart?.secondary == false }),
-           let second = sections.firstIndex(where: { $0.chart?.secondary == true }) {
-            sections.swapAt(first, second)
+        if prefs.reverseOrder {
+            for i in sections.indices.dropLast() where sections[i].chart?.secondary == false &&
+                sections[i + 1].chart?.secondary == true && sections[i].chart?.unit == sections[i + 1].chart?.unit {
+                sections.swapAt(i, i + 1)
+            }
         }
         var summary = summary
         if var styled = summary, !prefs.breakdownColors.isEmpty {

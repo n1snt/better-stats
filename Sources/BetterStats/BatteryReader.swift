@@ -29,7 +29,8 @@ final class BatteryReader {
         let usesText = styles?.isEmpty == false ? styles?.contains("text") == true : defaults.string(forKey: "Battery_widget") == "text"
         let text = usesText ? display.text(defaults.string(forKey: "Battery_textWidgetValue") ?? "$battery.power") : charge.percent
         var result = ModuleSample(metric: .battery, text: text, lines: [charge.percent, display.remaining].compactMap { $0 },
-                                  fraction: charge.fraction, isBatteryPowered: charge.onBattery, isCharging: charge.charging)
+                                  fraction: charge.fraction, isBatteryPowered: charge.onBattery, isCharging: charge.charging,
+                                  batteryMinutes: charge.minutes, isChargeHeld: charge.held)
         guard details else { processes = .init(); return result }
         let hidden = Metric.battery.hiddenPopupSections(in: defaults)
         result.sections = display.sections(hidden: hidden)

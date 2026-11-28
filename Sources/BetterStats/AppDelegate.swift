@@ -171,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 popups.update(reading, sensorDetailsLoaded: sensorPanel != nil && sensorPanel === popups.visibleController(for: .sensors))
             }
+            settings?.sampleDidChange(metric)
         }
     }
 

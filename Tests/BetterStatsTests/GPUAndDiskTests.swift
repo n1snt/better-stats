@@ -35,6 +35,11 @@ final class GPUAndDiskTests: XCTestCase {
         let open = try reader.read(details: true)
         XCTAssertFalse(open.sections.contains { $0.visibilityTitle == "Top processes" })
         if let fraction = open.fraction { XCTAssertTrue((0...1).contains(fraction)) }
+        if open.sections.contains(where: { section in section.rows.contains { ["Memory in use", "VRAM in use"].contains($0.label) } }) {
+            let chart = try XCTUnwrap(open.sections.first { $0.visibilityTitle == "Memory usage history" }?.chart)
+            XCTAssertEqual(chart.unit, " MiB")
+            XCTAssertNotNil(chart.samples.last.flatMap { $0 })
+        }
         defaults.set("disconnected-test-gpu", forKey: GPUSetting.device.rawValue)
         let missing = try reader.read(details: false)
         XCTAssertNil(missing.fraction)

@@ -1,10 +1,10 @@
 import AppKit
 
 @MainActor
-final class HistoryView: NSView {
+public final class HistoryView: NSView {
     private var chart: PopupChart?
 
-    func update(_ chart: PopupChart, title: String) {
+    public func update(_ chart: PopupChart, title: String) {
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel(title)
@@ -17,7 +17,7 @@ final class HistoryView: NSView {
         needsDisplay = true
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    public override func draw(_ dirtyRect: NSRect) {
         let area = bounds.insetBy(dx: 1, dy: 1)
         NSColor.lightGray.withAlphaComponent(0.1).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()

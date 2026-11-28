@@ -112,6 +112,10 @@ struct SettingsArchive {
             "update-interval": strings(UpdateInterval.allCases.map(\.rawValue)),
             ClockPreferences.ntpKey: boolean, ClockPreferences.calendarKey: boolean, ClockPreferences.weeksKey: boolean,
             ClockPreferences.listKey: { ($0 as? Data).flatMap(ClockPreferences.decode) != nil },
+            BatteryWidgetOptions.Key.additional.rawValue: strings(BatteryWidgetOptions.Info.allCases.map(\.rawValue)),
+            BatteryWidgetOptions.Key.mode.rawValue: strings(BatteryWidgetOptions.Info.details.map(\.rawValue)),
+            BatteryWidgetOptions.Key.hideWhenFull.rawValue: boolean, BatteryWidgetOptions.Key.color.rawValue: boolean,
+            BatteryWidgetOptions.Key.xl.rawValue: boolean, BatteryWidgetOptions.Key.chargerInside.rawValue: boolean,
             GPUSetting.device.rawValue: text(bytes: 0...1024), GPUSetting.showType.rawValue: boolean,
             RAMWidgetText.key: { ($0 as? String).map(RAMWidgetText.isValid) == true },
             DiskSetting.volume.rawValue: text(bytes: 0...1024), DiskSetting.removable.rawValue: boolean,
@@ -158,6 +162,12 @@ struct SettingsArchive {
                 }
                 for option in WidgetOption.options(for: module, style: style) {
                     rules[option.key(for: module, style: style)] = boolean
+                }
+                if style == .speed {
+                    for key in SpeedWidgetOptions.Key.allCases {
+                        if let choices = key.choices { rules[key.key(module)] = strings(choices) }
+                        else { rules[key.key(module)] = boolean }
+                    }
                 }
             }
             if [.cpu, .ram, .gpu].contains(module) {

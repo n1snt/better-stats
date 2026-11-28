@@ -2,7 +2,8 @@ import AppKit
 
 extension MenuBarStyle {
     @MainActor func face(for module: WidgetModule, sample: WidgetMeasurement?, options: Set<WidgetOption>,
-                         tint: NSColor, automatic: Bool, ramFormat: RAMWidgetText.Format?) -> WidgetFace {
+                         tint: NSColor, automatic: Bool, ramFormat: RAMWidgetText.Format?, speedOptions: SpeedWidgetOptions?,
+                         batteryOptions: BatteryWidgetOptions?) -> WidgetFace {
         func percent() -> String? { sample?.usage.map { "\(Int(($0 * 100).rounded()))%" } }
         switch self {
         case .mini:
@@ -21,12 +22,9 @@ extension MenuBarStyle {
         case .pieChart, .tachometer:
             guard let slices = sample?.slices, !slices.isEmpty else { return .text("—") }
             return .gauge(.slices(slices, half: self == .tachometer))
-        case .battery:
-            guard let usage = sample?.usage else { return .text("—") }
-            return .gauge(.battery(usage, percentage: options.contains(.showPercentage)))
-        case .batteryDetails:
-            guard options.contains(.showDetails), let lines = sample?.lines, !lines.isEmpty else { return .text(percent() ?? "—") }
-            return .stack(lines)
+        case .battery, .batteryDetails:
+            guard let batteryOptions else { return .text("—") }
+            return .battery(BatteryWidgetFace(sample, options: batteryOptions, icon: self == .battery))
         case .state:
             if case let .network(_, _, _, connected?, _, _) = sample {
                 return .gauge(.dot(connected ? "Connected" : "Disconnected", connected ? .systemGreen : .systemRed))
@@ -44,13 +42,9 @@ extension MenuBarStyle {
             let lines = sample?.lines ?? []
             return .memory(lines.first ?? "—", lines.dropFirst().first ?? "—")
         case .speed:
-            let rates = sample?.rates ?? WidgetRates()
-            func arrowColor(_ value: Double?, _ ink: NSColor) -> NSColor {
-                guard let value, value >= 1024 else { return .labelColor }
-                return automatic ? ink : tint
-            }
-            let (up, down) = sample?.rateText ?? ("—", "—")
-            return .speed(up, arrowColor(rates.output, .systemRed), down, arrowColor(rates.input, .systemBlue))
+            guard let speedOptions else { return .text("—") }
+            return .speed(SpeedWidgetFace(module, sample: sample, options: speedOptions, units: options.contains(.units),
+                                          tint: tint, automatic: automatic))
         case .stack:
             let lines = sample?.lines ?? []
             let values = lines.isEmpty ? [sample?.text ?? "—"] : lines

@@ -1,5 +1,6 @@
 import Foundation
 import IOKit.ps
+import StatsUI
 
 struct BatteryCharge {
     let fraction: Double?
@@ -36,13 +37,7 @@ struct BatteryCharge {
     var percent: String? { fraction?.formatted(.percent.precision(.fractionLength(0))) }
 
     func time(short: Bool) -> String? {
-        minutes.map {
-            let hours = $0 / 60, minute = $0 % 60
-            let padded = minute < 10 ? "0\(minute)" : String(minute)
-            if short { return "\(hours):\(padded)" }
-            if hours == 0 { return "\(padded)min" }
-            return minute == 0 ? "\(hours)h" : "\(hours)h \(padded)min"
-        }
+        BatteryWidgetReading.time(minutes, short: short)
     }
 
     var onBattery: Bool? {

@@ -1,14 +1,13 @@
 import AppKit
 
 enum WidgetGauge: Equatable {
-    case bars([Double?]), splitBar([Double]), slices([Double], half: Bool), battery(Double, percentage: Bool), dot(String, NSColor)
+    case bars([Double?]), splitBar([Double]), slices([Double], half: Bool), dot(String, NSColor)
     case clusters([WidgetClusterUsage])
 
     var value: String {
         switch self {
         case let .bars(values): values.map { $0.map(Self.percent) ?? "—" }.joined(separator: ", ")
         case let .slices(values, _), let .splitBar(values): Self.percent(values.reduce(0, +))
-        case let .battery(value, _): Self.percent(value)
         case let .dot(text, _): text
         case let .clusters(groups):
             groups.map { "\($0.cluster.rawValue.capitalized) \($0.usage.map(Self.percent) ?? "—")" }.joined(separator: ", ")
@@ -44,7 +43,6 @@ enum WidgetGauge: Equatable {
         case .slices: 18
         case .splitBar: 11
         case let .clusters(groups): groups.count == 1 ? 11 : groups.count == 2 ? 22 : 30
-        case .battery(_, let percentage): 25 + (percentage ? WidgetFace.width(value, 12) + 3 : 0)
         case .dot: 8
         }
     }
@@ -58,16 +56,6 @@ enum WidgetGauge: Equatable {
         case let .dot(_, ink):
             ink.setFill()
             NSBezierPath(ovalIn: NSRect(x: rect.minX, y: rect.midY - 4, width: 8, height: 8)).fill()
-        case let .battery(level, percentage):
-            let body = NSRect(x: rect.maxX - 24, y: rect.midY - 5, width: 21, height: 10)
-            tint.set()
-            NSBezierPath(roundedRect: body, xRadius: 2, yRadius: 2).stroke()
-            NSBezierPath(roundedRect: .init(x: body.maxX + 1.2, y: rect.midY - 2, width: 1.5, height: 4),
-                         xRadius: 0.6, yRadius: 0.6).fill()
-            var fill = body.insetBy(dx: 1.4, dy: 1.4)
-            fill.size.width *= level
-            NSBezierPath(roundedRect: fill, xRadius: 1, yRadius: 1).fill()
-            if percentage { WidgetFace.text(value, 12, .regular, tint, at: rect.minX, rect.midY) }
         case .bars, .splitBar, .clusters:
             let plot = rect.insetBy(dx: 0, dy: 2)
             let background = NSBezierPath(roundedRect: plot, xRadius: 2, yRadius: 2)

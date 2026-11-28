@@ -57,6 +57,9 @@ extension AppDelegate {
             settings = SettingsWindow(model: settingsModel, onSelectModule: { [weak self] module in
                 if module == .sensors { self?.loadSensors() }
                 if module == .network { self?.loadNetworkConfiguration(forPopup: false) }
+            }, cachedPreview: { [weak self] metric in
+                guard let self else { return nil }
+                return popups.preview(latest[metric])
             }, onAction: { [weak self] in self?.handle($0) })
         }
         settings?.open(module: metric)

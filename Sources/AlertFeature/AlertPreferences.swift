@@ -28,14 +28,16 @@ extension AlertMetric {
         guard let text = raw as? String else { return nil }
         if self == .ramPressure { return ["warning": 2, "critical": 4][text] }
         guard let value = Double(text), value.isFinite else { return nil }
+        if let level = allowedLevels.first(where: { value == (isTemperature ? Double($0) : Double($0) / 100) }) {
+            return level
+        }
         switch self {
         case .cpuTotal, .cpuSystem, .cpuUser, .efficiency, .performance, .superCores, .ramUsed, .ramFree:
             // Earlier versions accepted arbitrary fractions and displayed the whole percent.
             guard (0.01...1).contains(value) else { return nil }
             return Int(value * 100)
-        default: break
+        default: return nil
         }
-        return allowedLevels.first { value == (isTemperature ? Double($0) : Double($0) / 100) }
     }
 
     func load(from defaults: UserDefaults) -> AlertSetting {

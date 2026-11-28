@@ -13,6 +13,8 @@ import AppKit
     private var options: Set<WidgetOption> = []
     private var palette = WidgetChartPalette()
     private var ramFormat: RAMWidgetText.Format?
+    private var speedOptions: SpeedWidgetOptions?
+    private var batteryOptions: BatteryWidgetOptions?
     private var activity: WidgetActivityHistory?
     private var chartOptions: ChartWidgetOptions?
     private var face: WidgetFace = .mini("—")
@@ -81,9 +83,14 @@ import AppKit
         let override = WidgetColor.override(for: module, style: style, in: defaults)
         let chartPalette = WidgetChartPalette(module: module, style: style, defaults: defaults)
         let trace = ChartWidgetOptions(module: module, style: style, defaults: defaults)
+        let speed = style == .speed ? SpeedWidgetOptions(module, in: defaults) : nil
+        let battery = BatteryWidgetOptions(style, in: defaults)
         let format = module == .ram && style == .text
             ? RAMWidgetText.Format(defaults.string(forKey: RAMWidgetText.key) ?? RAMWidgetText.defaultFormat) : nil
-        guard next != options || override != styleColor || chartPalette != palette || format != ramFormat || trace != chartOptions else { return false }
+        guard next != options || override != styleColor || chartPalette != palette || format != ramFormat ||
+                trace != chartOptions || speed != speedOptions || battery != batteryOptions else { return false }
+        batteryOptions = battery
+        speedOptions = speed
         chartOptions = trace
         if let trace {
             if style == .lineChart { chart.resize(to: trace.count) }
@@ -137,7 +144,8 @@ import AppKit
     private func present(force: Bool = false) -> Bool {
         let tint = color.foreground(for: style, usage: measurement?.usage, pressure: measurement?.pressure,
                                     boxed: options.contains(.box) && !options.contains(.frame), module: module)
-        let next = style.face(for: module, sample: measurement, options: options, tint: tint, automatic: color == .automatic, ramFormat: ramFormat)
+        let next = style.face(for: module, sample: measurement, options: options, tint: tint, automatic: color == .automatic,
+                              ramFormat: ramFormat, speedOptions: speedOptions, batteryOptions: batteryOptions)
         let faceChanged = next != face
         guard force || faceChanged || tint != foreground else { return false }
         face = next
@@ -185,8 +193,8 @@ import AppKit
     public var displayText: String {
         switch face {
         case .mini(let value), .text(let value): return value
-        case .speed(let up, _, let down, _):
-            return module == .disk ? "Write \(up), read \(down)" : "Upload \(up), download \(down)"
+        case .speed(let speed): return speed.description
+        case .battery(let battery): return battery.description
         case .activity:
             let (up, down) = measurement?.rateText ?? ("—", "—")
             return module == .disk ? "Write \(up), read \(down)" : "Upload \(up), download \(down)"
@@ -201,6 +209,7 @@ import AppKit
     public var spokenValue: String {
         let text: String
         if case let .gauge(gauge) = face { text = gauge.spoken(for: module) }
+        else if case let .battery(battery) = face { text = battery.spoken }
         else { text = displayText }
         let spoken = text.replacingOccurrences(of: "—", with: "Unavailable")
         guard color == .pressure, let pressure = measurement?.pressure else { return spoken }

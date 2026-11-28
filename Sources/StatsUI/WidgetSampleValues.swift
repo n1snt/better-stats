@@ -6,6 +6,7 @@ extension WidgetMeasurement {
         switch self {
         case let .cpu(usage, _, _, _, _, _), let .ram(usage, _, _, _, _, _): value = usage
         case let .moduleValue(_, _, _, fraction, _, _, _, _): value = fraction
+        case let .battery(reading): return reading.level
         default: return nil
         }
         return value.flatMap { (0...1).contains($0) ? $0 : nil }
@@ -27,6 +28,7 @@ extension WidgetMeasurement {
         switch self {
         case let .moduleValue(_, text, _, _, _, _, _, _), let .network(_, _, text, _, _, _), let .sensors(text, _, _): text
         case let .ram(_, _, _, used, _, _): used
+        case let .battery(reading): reading.text
         default: nil
         }
     }

@@ -106,7 +106,7 @@ public struct PopupChart: Equatable, Sendable {
         capacity = prefs.capacity
         if samples.count > capacity { samples = Array(samples.suffix(capacity)) }
         color = secondary ? prefs.secondaryColor : prefs.color
-        scale = prefs.metric == .sensors ? .none : prefs.scale
+        scale = unit == " MiB" || unit == " ms" || prefs.metric == .sensors ? .none : prefs.scale
         // The scale preference is a byte rate even when network samples are rendered as bits.
         fixedMaximum = prefs.fixedMaximum * (unit == " b/s" ? 8 : 1)
     }

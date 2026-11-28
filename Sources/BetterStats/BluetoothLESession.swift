@@ -53,7 +53,7 @@ final class BluetoothLEWorker: NSObject, CBCentralManagerDelegate, @unchecked Se
 
     init(defaults: UserDefaults) { self.defaults = defaults }
     var permitted: Bool {
-        defaults.bool(forKey: BluetoothLE.enabledKey) && defaults.bool(forKey: "Bluetooth_state")
+        BluetoothLE.activation.active && defaults.bool(forKey: BluetoothLE.enabledKey) && defaults.bool(forKey: "Bluetooth_state")
             && !defaults.bool(forKey: "pause") && Bundle.main.bundleURL.pathExtension == "app"
             && CBManager.authorization == .allowedAlways
     }

@@ -33,7 +33,10 @@ public struct BluetoothModuleSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in access.refresh() }
         SettingsSection(title: "Bluetooth LE Battery Service") {
             SettingsRow(title: "Read connected LE batteries") {
-                Toggle("Read connected LE batteries", isOn: $useLE)
+                Toggle("Read connected LE batteries", isOn: Binding(get: { useLE }, set: { enabled in
+                    BluetoothLE.activation.active = enabled
+                    useLE = enabled
+                }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     .disabled(!enabled || access.status != .allowedAlways)
             }
@@ -43,7 +46,14 @@ public struct BluetoothModuleSettings: View {
                     message("Resume monitoring to read LE batteries.")
                 } else {
                     switch inventory.leStatus {
-                    case .inactive: message("Waiting for the Bluetooth reader.")
+                    case .inactive:
+                        SettingsRow(title: "Connected batteries") {
+                            Button("Start reading") {
+                                BluetoothLE.activation.active = true
+                                NotificationCenter.default.post(name: .modulePreferencesChanged, object: Metric.bluetooth)
+                            }.help("Start reading for this app session without scanning nearby devices.")
+                        }
+                        message("After relaunch, LE access waits for you to start reading.")
                     case .searching: message("Searching for battery devices for up to eight seconds…")
                     case .unavailable(let text): message(text)
                     case .ready(let text):

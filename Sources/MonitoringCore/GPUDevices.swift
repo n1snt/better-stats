@@ -10,6 +10,7 @@ public struct GPUDevice: Identifiable, Sendable {
     public let id: String
     public let name: String
     public let kind: String
+    public let registryID: UInt64
 
     public static func discover() -> [Self] {
         var devices: [Self] = []
@@ -49,7 +50,7 @@ public struct GPUDevice: Identifiable, Sendable {
                 kind = (property("Removable") as? Bool) == true ? "External" : "Discrete"
             default: kind = "Unknown"
             }
-            let device = Self(id: path, name: name, kind: kind)
+            let device = Self(id: path, name: name, kind: kind, registryID: id)
             current[id] = device
             body(service, device)
         }

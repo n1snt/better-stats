@@ -9,6 +9,9 @@ CFDictionaryRef IOReportCreateSamplesDelta(CFDictionaryRef, CFDictionaryRef, CFT
 CFStringRef IOReportChannelGetGroup(CFDictionaryRef) CF_RETURNS_NOT_RETAINED;
 CFStringRef IOReportChannelGetSubGroup(CFDictionaryRef) CF_RETURNS_NOT_RETAINED;
 CFStringRef IOReportChannelGetChannelName(CFDictionaryRef) CF_RETURNS_NOT_RETAINED;
+int32_t IOReportChannelGetFormat(CFDictionaryRef);
+CFStringRef IOReportChannelGetUnitLabel(CFDictionaryRef) CF_RETURNS_NOT_RETAINED;
+int64_t IOReportSimpleGetIntegerValue(CFDictionaryRef, int32_t);
 int32_t IOReportStateGetCount(CFDictionaryRef);
 CFStringRef IOReportStateGetNameForIndex(CFDictionaryRef, int32_t) CF_RETURNS_NOT_RETAINED;
 int64_t IOReportStateGetResidency(CFDictionaryRef, int32_t);

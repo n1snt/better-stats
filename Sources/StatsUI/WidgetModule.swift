@@ -89,6 +89,7 @@ public enum WidgetMeasurement: Equatable, Sendable {
     case network(uploadBytesPerSecond: Double, downloadBytesPerSecond: Double, text: String? = nil, connected: Bool? = nil,
                  uploadText: String? = nil, downloadText: String? = nil)
     case sensors(selected: String?, stack: [String], fanFractions: [Double?] = [])
+    case battery(BatteryWidgetReading)
     case moduleValue(module: WidgetModule, text: String?, lines: [String], fraction: Double?, readRate: Double?, writeRate: Double?,
                      readText: String? = nil, writeText: String? = nil)
 
@@ -98,6 +99,7 @@ public enum WidgetMeasurement: Equatable, Sendable {
         case .ram: .ram
         case .network: .network
         case .sensors: .sensors
+        case .battery: .battery
         case let .moduleValue(module, _, _, _, _, _, _, _): module
         }
     }

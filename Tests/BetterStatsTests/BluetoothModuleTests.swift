@@ -17,6 +17,14 @@ final class BluetoothModuleTests: XCTestCase {
         }
     }
 
+    func testSavedLEPreferenceDoesNotAuthorizeAnotherRun() {
+        let first = BluetoothLE.Activation()
+        XCTAssertFalse(first.active)
+        first.active = true
+        XCTAssertTrue(first.active)
+        XCTAssertFalse(BluetoothLE.Activation().active)
+    }
+
     func testGATTChooserAndAlertsUseStableUUIDNotDisplayName() {
         let domain = UUID().uuidString, defaults = UserDefaults(suiteName: domain)!
         defer { defaults.removePersistentDomain(forName: domain) }

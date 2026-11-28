@@ -32,6 +32,7 @@ final class DiskReader {
     private var previous: [UInt64: DiskCounters] = [:]
     private var recoverable: [String: (time: TimeInterval, bytes: Int64?)] = [:]
     private var processes = DiskProcesses()
+    private var volumeHistory = DiskVolumeHistories()
     private let defaults: UserDefaults
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
@@ -50,6 +51,10 @@ final class DiskReader {
         let main = selection.isEmpty ? visible.first { $0.url.path == "/" } : visible.first { $0.id == selection || $0.name == selection }
         let hidden = details ? Metric.disk.hiddenPopupSections(in: defaults) : []
         let format = details ? DiskRateFormat(defaults) : nil
+        let readCharts = details && !hidden.contains("Per-volume read history")
+        let writeCharts = details && !hidden.contains("Per-volume write history")
+        let capacity = readCharts || writeCharts ? PopupHistory.capacity(for: .disk, defaults: defaults) : 0
+        var visibleCharts: Set<String> = []
         var sample = ModuleSample(metric: .disk)
         var current = [UInt64: DiskCounters]()
         defer { previous = current }
@@ -74,7 +79,7 @@ final class DiskReader {
                     sample.sections.append(.init(title: volume.name, rows: rows, visibilityTitle: "Volume"))
                 }
             }
-            if isMain || showIO {
+            if isMain || showIO || readCharts || writeCharts {
                 var rates: (read: Double?, write: Double?) = (nil, nil)
                 if visitedVolumes.insert(volume.id).inserted { drivers[volume.id] = DiskDriver(bsd: volume.bsd) }
                 if let driver = drivers[volume.id] {
@@ -88,8 +93,14 @@ final class DiskReader {
                         PopupRow("Read", format?.speed(rates.read)), PopupRow("Write", format?.speed(rates.write))
                     ], visibilityTitle: "Activity"))
                 }
+                if !isMain, readCharts || writeCharts, let driver = drivers[volume.id] {
+                    visibleCharts.insert(volume.id)
+                    sample.sections += volumeHistory.sections(id: volume.id, name: volume.name, driver: driver.id,
+                        read: rates.read, write: rates.write, showRead: readCharts, showWrite: writeCharts, capacity: capacity)
+                }
             }
         }
+        volumeHistory.keep(visibleCharts)
         guard details else { processes = DiskProcesses(); return sample }
         if main == nil, !hidden.contains("Volume") {
             sample.sections.insert(.init(title: "Volume", rows: [.init("Selected volume unavailable", nil)]), at: 0)

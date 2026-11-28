@@ -43,9 +43,15 @@ final class ModulePopups {
 
     func isVisible(_ metric: Metric) -> Bool { controllers[metric]?.isVisible == true }
 
+    func preview(_ reading: MetricReading?) -> [PopupSection]? {
+        guard let reading, let history = histories[reading.metric] else { return nil }
+        if units == nil { units = PopupUnits(defaults) }
+        return units.map { reading.previewSections(history: history, units: $0) }
+    }
+
     func refreshDisplayPreferences() {
         sensorOptions = SensorModulePreferences(defaults)
-        guard !controllers.isEmpty else { return }
+        guard !controllers.isEmpty else { units = nil; return }
         units = PopupUnits(defaults)
         for (metric, controller) in controllers {
             controller.refreshPreferences()
@@ -59,12 +65,12 @@ final class ModulePopups {
     }
 
     func needsDetailSample(for metric: Metric) -> Bool {
-        guard isVisible(metric) else { return false }
+        guard controllers[metric] != nil else { return false }
         let hidden = hiddenSections[metric] ?? []
         switch metric {
-        case .gpu: return !hidden.isSuperset(of: ["Graphics processor", "Top processes"])
+        case .gpu: return !hidden.isSuperset(of: ["Graphics processor", "Memory usage history", "Top processes"])
         case .battery: return !hidden.isSuperset(of: ["Battery", "Battery health", "Power adapter", "Top processes"])
-        case .disk: return !hidden.isSuperset(of: ["Volume", "Activity", "SMART", "Top processes"])
+        case .disk: return !hidden.isSuperset(of: metric.popupSections)
         case .sensors: return !hidden.isSuperset(of: ["Fans", "Temperature", "Voltage", "Current", "Power", "Energy"])
         default: return !hidden.isSuperset(of: metric.popupSections)
         }
@@ -188,6 +194,9 @@ final class ModulePopups {
             var sections: [PopupSection]
             if case let .module(sample) = reading {
                 sections = sample.sections
+                if sections.isEmpty, !sample.detailsLoaded, needsDetailSample(for: metric) {
+                    sections = [.loading(title: metric.rawValue, message: "Reading \(metric.rawValue)…")]
+                }
             } else if case let .unavailable(_, message) = reading {
                 sections = [PopupSection(title: metric.rawValue, rows: [PopupRow("Unavailable", message)])]
             } else {
