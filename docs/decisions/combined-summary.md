@@ -1,6 +1,6 @@
 # Combined menu bar item
 
-Existing installations still open the clicked module. In General → Combined menu bar item, choose whether a normal click opens module details or a shared summary. Option, Shift, or both can open the other view. Choosing the summary enables Option-click for details unless a modifier was explicitly selected. Each summary row also opens its module.
+By default, enabled modules share one menu-bar item. Click it for the combined summary, or Option-click a module for its details. General Settings can turn grouping off or change what a normal click opens. Saved choices take precedence, including separate items, module details and alternate modifiers. Each summary row also opens its module.
 
 Spacing and separators apply **between modules**, not between a module’s widgets. The default gap is four points; a saved choice of None still means zero. As in `Stats/Views/CombinedView.swift`, a separator adds three points plus the selected spacing on both sides. The module order applies only to the combined item and its summary.
 

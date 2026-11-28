@@ -2,7 +2,7 @@ import MonitoringCore
 import SwiftUI
 
 struct CombinedModuleSettings: View {
-    @AppStorage(CombinedPreferences.Key.summary) private var summary = false
+    @AppStorage(CombinedPreferences.Key.summary) private var summary = true
     @AppStorage(CombinedPreferences.Key.separator) private var separator = false
     @AppStorage(CombinedPreferences.Key.spacing) private var spacing = CombinedPreferences.defaultSpacing
     @AppStorage(CombinedPreferences.Key.modifier) private var savedModifier = ""

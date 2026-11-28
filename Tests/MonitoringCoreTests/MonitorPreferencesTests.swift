@@ -9,6 +9,10 @@ final class MonitorPreferencesTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let preferences = MonitorPreferences(defaults: defaults)
+        XCTAssertTrue(preferences.combinedModules)
+        XCTAssertTrue(CombinedPreferences(defaults).summary)
+        XCTAssertEqual(CombinedPreferences(defaults).modifier, .option)
+        preferences.combinedModules = false
         XCTAssertEqual(Metric.allCases.filter { preferences.isEnabled($0) }, [.cpu, .ram, .network])
         for metric in [Metric.cpu, .gpu, .ram, .sensors, .network, .clock] {
             XCTAssertEqual(preferences.interval(for: metric), .two)
@@ -24,6 +28,7 @@ final class MonitorPreferencesTests: XCTestCase {
         preferences.setEnabled(true, for: .sensors)
         preferences.paused = true
         let restored = MonitorPreferences(defaults: defaults)
+        XCTAssertFalse(restored.combinedModules)
         XCTAssertEqual(restored.interval(for: .cpu), .one)
         XCTAssertEqual(restored.processInterval(for: .cpu), .one)
         XCTAssertTrue(restored.isEnabled(.sensors))

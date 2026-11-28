@@ -12,6 +12,7 @@ import Testing
     var settingsOpened = false
     let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(false, forKey: CombinedPreferences.Key.summary)
     defaults.set(0, forKey: CombinedPreferences.Key.spacing)
     let items = StatusItems(defaults: defaults, open: { opened.append($0); anchors.append($1) }, settings: { _ in settingsOpened = true })
     let metrics: [Metric] = [.cpu, .sensors, .ram]
@@ -77,7 +78,10 @@ import Testing
 @Test @MainActor func activeStylesKeepValuesAndRouteThroughTheirNativeButtons() throws {
     _ = NSApplication.shared
     var opened: [Metric] = [], anchors: [NSStatusBarButton] = []
-    let items = StatusItems(open: { opened.append($0); anchors.append($1) }, settings: { _ in })
+    let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(false, forKey: CombinedPreferences.Key.summary)
+    let items = StatusItems(defaults: defaults, open: { opened.append($0); anchors.append($1) }, settings: { _ in })
     func configure(_ styles: [MenuBarStyle], combined: Bool) {
         items.configure(enabled: [.sensors, .ram], paused: false, styles: [.ram: .icon], colors: [:],
                         combined: combined, activeStyles: [.sensors: styles])

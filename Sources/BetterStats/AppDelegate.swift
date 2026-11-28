@@ -126,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sensorOptions.limitStackReads(stackVisible: sensorStyles.contains(.stack), fanBarVisible: sensorStyles.contains(.barChart))
         let enabled = Metric.allCases.filter { preferences.isEnabled($0) }
         statusItems.configure(enabled: enabled, paused: preferences.paused, styles: widgetStyles, colors: widgetColors,
-                              combined: UserDefaults.standard.bool(forKey: "combinedModules"), activeStyles: styles)
+                              combined: preferences.combinedModules, activeStyles: styles)
         popups.refreshDisplayPreferences()
         let active = sleeping || shuttingDown || preferences.paused ? [] : enabled
         let activeSet = Set(active)

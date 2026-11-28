@@ -59,7 +59,7 @@ public struct GeneralSettingsModel: Equatable, Sendable {
     public var temperature: TemperatureChoice = .system
     public var interval: UpdateInterval = .never
     public var dockIcon = false
-    public var combinedModules = false
+    public var combinedModules = true
     public var login: LoginItemStatus = .unsupported
     public var release: ReleaseStatus = .unchecked
 

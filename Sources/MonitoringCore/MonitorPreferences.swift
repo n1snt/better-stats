@@ -37,6 +37,11 @@ public final class MonitorPreferences {
         set { defaults.set(newValue, forKey: "pause") }
     }
 
+    public var combinedModules: Bool {
+        get { defaults.object(forKey: "combinedModules") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "combinedModules") }
+    }
+
     public var selectedSensor: String {
         get { defaults.string(forKey: "Sensors_sensor") ?? "Average System Total" }
         set { defaults.set(newValue, forKey: "Sensors_sensor") }
