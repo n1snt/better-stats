@@ -56,7 +56,8 @@ export async function images(out) {
       const [left,top,width,height] = crop;
       image.extract({left,top,width,height});
     } else image.resize({width:1250,withoutEnlargement:true});
-    sizes[name] = await image.webp({quality:94}).toFile(`${out}/${name}.webp`);
+    const options = name === 'combined-summary' ? {lossless:true} : {quality:94};
+    sizes[name] = await image.webp(options).toFile(`${out}/${name}.webp`);
   }
   return sizes;
 }

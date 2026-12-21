@@ -10,6 +10,8 @@ Like the module portals in Stats, the summary shows different information for ea
 
 Each row is a native button in a scrollable popover. It draws from the latest sample, independent of the chosen menu-bar widget. Trend lines use the newest 32 points of the existing detail history and break at missing samples. Opening the summary does not start timers, run hardware queries or fetch network addresses. Closing it releases the rows; while closed it formats no summary readings.
 
+The website uses this same image. To keep small labels sharp, the 388 × 268 point AppKit popover was drawn directly into a 1164 × 804 pixel bitmap with sample readings, not enlarged from a screen capture. The website encodes it as lossless WebP.
+
 <img src="../screenshots/combined-summary.png" width="388" alt="Combined summary with per-core CPU load, memory pressure, network activity and a settings gear">
 
 **Open-summary measurement.** On an M1 Pro with two displays, isolated Release copies ran separately with CPU, RAM and Network at the default two-second interval. Each 20-second measurement started after the popup was visible and had settled for six seconds. The driver discarded runs if the popup closed or became occluded. `Benchmarks/measure.py` recorded the main process, including readers and menu-bar drawing:

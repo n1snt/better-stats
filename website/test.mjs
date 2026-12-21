@@ -10,6 +10,9 @@ assert(sitemap.includes(`<loc>${root}</loc>`));
 assert(home.includes(`<link rel="canonical" href="${root}">`));
 assert(home.includes(`property="og:url" content="${root}"`));
 assert(home.includes(`name="twitter:image" content="${root}share.jpg"`));
+// Preserve all three pixels per point of the native 388 × 268 pt summary.
+const summary = await sharp('dist/combined-summary.webp').metadata();
+assert.deepEqual([summary.width,summary.height],[1164,804]);
 const social = await sharp('dist/share.jpg').metadata();
 assert.deepEqual([social.width,social.height],[1200,630]);
 const data = JSON.parse(home.match(/application\/ld\+json">(.*?)<\/script>/)[1]);
