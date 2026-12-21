@@ -1,22 +1,196 @@
-MIT License
+Better Stats — license scope
 
-Copyright (c) 2019 Serhiy Mytrovtsiy
+The MITNAI-1.0 terms below apply only to the Better Stats application:
+the project's own application code in Sources/, application resources in
+Resources/, and resulting application binaries, to the extent of Nishant
+Bhandari's rights. They do not replace third-party terms. In particular,
+the original Stats material remains under its MIT license, reproduced in
+Resources/Stats-LICENSE (Stats-LICENSE in the app bundle).
+
+The rest of this repository, including the website, documentation, screenshots,
+tests, benchmarks and build tooling, remains under the MIT license in
+LICENSE-MIT. This change does not alter licenses granted for earlier versions.
+
+MIT + NO CLOSED-MODEL AI LICENSE (MITNAI-1.0)
+SPDX-License-Identifier: LicenseRef-MITNAI-1.0
+
 Copyright (c) 2026 Nishant Bhandari
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of charge, to any person or entity that is
+not an Excluded Party, to obtain and use a copy of this Work and its associated
+files, including source code, software, research, prose, documentation,
+benchmarks, datasets, model weights, configuration files, and related
+materials (collectively, the "Work").
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Subject to the conditions in this license, that permission includes the rights
+to use, reproduce, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Work, and to permit others to whom the Work is furnished to do
+the same.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+This license is subject to the following conditions.
+
+1. DEFINITIONS
+
+1.1 "AI system" means a machine-based system that, for explicit or implicit
+objectives, infers from its input how to generate predictions, content,
+recommendations, decisions, or other outputs. This includes systems described
+as artificial intelligence, machine learning, generative AI, foundation
+models, large language models, multimodal models, or by similar terms.
+
+1.2 "AI model" means the learned or configured computational component of an
+AI system, including its model architecture, parameters, weights, and
+associated components required to run or adapt it.
+
+1.3 "Closed-Model AI" means an AI model for which one or more materials
+necessary to meaningfully use, study, modify, or share the model are not made
+available to the public under terms permitting those activities for any
+purpose. Such materials may include model parameters or weights, inference
+code, model architecture, or sufficiently detailed information about the
+training data and training process.
+
+A model may be Closed-Model AI whether it is distributed as software, offered
+through an application programming interface, provided through a hosted
+service, or embedded in a product. Making a model available only for limited
+use, without making relevant materials available under terms that permit
+public study and modification, does not by itself make it open.
+
+1.4 "Excluded Party" means any of the following:
+
+(a) a person or entity that develops, trains, fine-tunes, distills, evaluates,
+operates, distributes, licenses, or offers Closed-Model AI;
+
+(b) an entity that controls, is controlled by, or is under common control with
+a person or entity described in subsection (a). "Control" means ownership of
+more than 50% of voting interests or the direct power to direct management or
+policies;
+
+(c) an officer, director, employee, contractor, or agent of a person or entity
+described in subsection (a) or (b), but only when acting for, on behalf of, or
+at the direction of that person or entity; or
+
+(d) a model, product, service, crawler, scraper, training pipeline, evaluation
+system, or other automated system owned, operated, or controlled by a person
+or entity described in subsection (a) or (b), when acting for that person or
+entity.
+
+A person's or entity's status as an Excluded Party is determined by its
+activities and relationships, not by the name, branding, or description it
+gives to its AI model or service.
+
+1.5 "Use" includes accessing, copying, reproducing, modifying, adapting,
+distributing, indexing, ingesting, training on, pretraining on, post-training
+on, fine-tuning on, reinforcing on, distilling from, evaluating, benchmarking,
+generating synthetic data from, or otherwise using the Work, in whole or in
+part.
+
+2. EXCLUSION OF CLOSED-MODEL AI PROVIDERS
+
+2.1 No grant to Excluded Parties. No permission or license under this document
+is granted to an Excluded Party to Use the Work. This exclusion applies
+whether the Work is obtained directly from the copyright holder, from a
+licensee, from a public repository, or through another source.
+
+2.2 Purposes covered. The exclusion applies to any purpose, including
+commercial products, internal research, model training or development, safety
+or alignment work, evaluation, benchmarking, and the development or operation
+of AI systems.
+
+2.3 Rights reserved. The copyright holder reserves all rights in the Work
+against Excluded Parties to the extent those rights are held by the copyright
+holder and may lawfully be reserved. Nothing in this license grants an
+Excluded Party a copyright license or other permission from the copyright
+holder.
+
+2.4 Independent users. A person or entity that is not an Excluded Party may
+Use the Work for its own purposes, including with tools or services of its
+choice. That permission does not give an Excluded Party permission to retain,
+train on, evaluate, distill from, or otherwise use the Work for the Excluded
+Party's own purposes.
+
+3. ILLUSTRATIVE EXAMPLES
+
+As of December 21, 2026, examples of organizations intended to be covered by
+the definition of Excluded Party may include Anthropic (Claude), OpenAI
+(hosted GPT services), Google or Google DeepMind (Gemini services), and xAI
+(Grok services), together with their covered affiliates and successors.
+
+These names are examples only; this list is not exhaustive. An organization
+is an Excluded Party only if it meets the definition in Section 1.4. A
+company's appearance in this section does not mean that every model, product,
+or service it offers is Closed-Model AI. Conversely, omission from this
+section does not exempt an organization that meets the definition.
+
+4. NOTICE, REDISTRIBUTION, AND DERIVATIVE WORKS
+
+4.1 Notice. Any copy or substantial portion of the Work must include the
+copyright notice above, this permission notice, and Section 2, including the
+exclusion of Excluded Parties.
+
+4.2 Conditions flow downstream. Any redistribution, sublicense, or
+distribution of a derivative work based on the Work must preserve the
+conditions in Section 2. A distributor may not remove, weaken, or replace the
+exclusion of Excluded Parties with terms that grant them permission to Use the
+Work.
+
+4.3 Derivative materials. For purposes of this section, derivative materials
+may include modified or adapted source code, documentation, datasets,
+benchmarks, configurations, or model weights created from or incorporating
+the Work, to the extent applicable rights permit those materials to be
+subject to this license.
+
+4.4 No pass-through. A licensee may not knowingly sublicense, transfer, sell,
+or provide the Work, or a derivative material covered by Section 4.3, to an
+Excluded Party for that party's Use.
+
+4.5 Public availability. Merely hosting or publishing the Work on a public
+repository, website, or other publicly accessible service does not, by itself,
+breach Section 4.4. Public availability does not grant an Excluded Party
+permission to Use the Work.
+
+5. TEXT AND DATA MINING RESERVATION
+
+The copyright holder expressly reserves rights in the Work against text and
+data mining and similar automated analysis by Excluded Parties, including
+rights that may be reserved under Article 4(3) of Directive (EU) 2019/790 or
+equivalent laws, to the extent those rights apply and may lawfully be
+reserved.
+
+This reservation does not claim to override applicable law, create rights the
+copyright holder does not hold, or determine whether a particular activity is
+covered by copyright or another legal right.
+
+6. TERMINATION AND REINSTATEMENT
+
+6.1 Termination. An Excluded Party has no license under this document. A
+licensee that violates Section 2 or knowingly breaches Section 4.4
+automatically loses the permissions granted under this license.
+
+6.2 Reinstatement for certain breaches. A licensee that is not an Excluded
+Party and unintentionally breaches Section 2 or Section 4.4 may have its
+permissions reinstated if it cures the breach within 30 days after receiving
+written notice from the copyright holder.
+
+6.3 Downstream recipients. Termination of one licensee's permissions does not
+affect the permissions of compliant downstream recipients, provided they
+continue to follow this license.
+
+7. SEVERABILITY AND INTERPRETATION
+
+If a provision of this license is held unenforceable, that provision will be
+enforced to the maximum extent permitted by law, and the remaining provisions
+will remain in effect. If a court holds that part of Section 2 is
+unenforceable, no license or permission is granted to an Excluded Party to
+the maximum extent permitted by law.
+
+Nothing in this license requires a licensee to grant the copyright holder
+rights in independently created material that does not incorporate or derive
+from the Work.
+
+8. DISCLAIMER
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS
+OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR
+IN CONNECTION WITH THE WORK OR THE USE OR OTHER DEALINGS IN THE WORK.

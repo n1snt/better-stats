@@ -41,4 +41,8 @@ In a module’s settings, click widget previews to add or remove them. **Widgets
 | :---: | :---: |
 | [<img src="docs/screenshots/dashboard.png" width="360" alt="Hardware overview for a sample M1 Pro MacBook Pro">](docs/screenshots/dashboard.png) | [<img src="docs/screenshots/settings.png" width="360" alt="Better Stats preferences and settings backup">](docs/screenshots/settings.png) |
 
-Adapted from [Stats](https://github.com/exelban/stats) by Serhiy Mytrovtsiy. [MIT license](LICENSE) · [Documentation](docs/)
+Adapted from [Stats](https://github.com/exelban/stats) by Serhiy Mytrovtsiy. [Documentation](docs/)
+
+## Licensing
+
+The Better Stats application is source-available under [MITNAI-1.0](LICENSE), which excludes certain closed-model AI providers. It is not the standard MIT license. The [website](https://n1snt.github.io/better-stats/), documentation and other non-app files remain [MIT-licensed](LICENSE-MIT). Original Stats material retains its [MIT notice](Resources/Stats-LICENSE). For an existing download, see the license bundled with that release.
