@@ -23,6 +23,7 @@ Open http://127.0.0.1:8080/better-stats/. Rebuild after edits and refresh. The l
 ## Maintain
 
 - `build.mjs` generates the two HTML files, URLs, JSON-LD and sitemap. Keep the release link on `releases/latest`: the universal DMG filename changes by version. Revisit signing and installation copy if `docs/releases.md` changes.
+- `discovery.mjs` generates [llms.txt](https://n1snt.github.io/better-stats/llms.txt) and [llms-full.txt](https://n1snt.github.io/better-stats/llms-full.txt) from the same public site copy, not application code. The homepage links both under the project path. These optional Markdown files do not grant additional rights or guarantee indexing by any service. Project Pages cannot publish them at the host root.
 - `content.mjs` contains feature panels and FAQs. All text ships in HTML. `gallery.js` enhances ordinary anchor links. `style.css` uses system fonts and appearance preferences. No third-party browser runtime, analytics or cookies.
 - `images.mjs` uses Sharp at build time for the icon, illustrated wallpaper and screenshots. If the README collage changes, adjust the crop bounds in source pixels. Check each panel at phone and desktop sizes. Replace `share.jpg` with a 1200×630 composition if branding or the combined summary changes.
 - Read `docs/benchmark.md` before editing charts. Update the four `plot` calls, headline, FAQ, units, versions, conditions and exceptions together. Do not recompute savings from rounded display values. `npm test` checks the displayed pairs against the report, not the interpretation.

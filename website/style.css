@@ -24,7 +24,7 @@ img { display:block; height:auto; max-width:100% }
 p { color:var(--muted); margin:0 0 1em }
 strong,h1,h2,h3,h4 { color:var(--ink); font-weight:660 }
 h1,h2,h3,h4 { text-wrap:balance; margin:0 0 .52em; letter-spacing:-.037em; line-height:1.1 }
-h1 { font-size:clamp(54px,6.65vw,88px); font-weight:740; line-height:1.015; letter-spacing:-.052em; margin:0 0 .3em }
+h1 { font-size:clamp(54px,6.65vw,88px); font-weight:740; line-height:1.07; letter-spacing:-.023em; word-spacing:.025em; margin:0 0 .3em }
 em { font-style:normal; color:var(--blue) }
 h2 { font-size:clamp(36px,4vw,56px) }
 h3 { font-size:clamp(28px,3vw,42px) }
@@ -45,10 +45,10 @@ a.button:hover { background:#004caa; color:white; transform:translateY(-1px) }
 .hero .lead { max-width:22em }
 .actions { gap:24px; margin-top:34px; flex-wrap:wrap; font-size:15px; font-weight:600 }
 .desktop { align-self:center; position:relative; aspect-ratio:1.22; border-radius:26px; overflow:hidden; background:#87bcf8 url(mountains.webp) center/cover; box-shadow:0 28px 55px -22px #0b316f55,0 3px 9px #10246017 }
-.menubar { display:flex; align-items:center; justify-content:end; gap:13px; background:#17356396; padding:8px 20px; color:white; font-weight:560; font-size:14px }
-.menubar span { font-size:9px; line-height:1.08; letter-spacing:.02em }
+.menubar { display:flex; align-items:center; justify-content:end; white-space:nowrap; gap:13px; background:#17356396; padding:8px 20px; color:white; font-weight:560; font-size:14px }
+.menubar span { font-size:10px; line-height:1.2; letter-spacing:.02em }
 .menubar b { display:block; font-size:13px; font-weight:600 }
-.desktop img { width:67%; position:absolute; top:16%; left:16.5%; border-radius:5% / 7.25%; box-shadow:0 20px 36px -5px #08102866,0 2px 6px #0003; outline:1px solid #ffffff42 }
+.desktop img { width:76%; position:absolute; top:16%; left:12%; border-radius:5% / 7.25%; box-shadow:0 20px 36px -5px #08102866,0 2px 6px #0003; outline:1px solid #ffffff42 }
 .picker { display:flex; flex-wrap:wrap; gap:6px; margin:32px 0 22px }
 .picker a { border-radius:9px; padding:9px 13px; font-size:15px; font-weight:560; background:var(--soft) }
 .picker [aria-current] { background:var(--ink); color:var(--paper) }
@@ -89,7 +89,7 @@ footer .fine { width:100% }
   .actions { gap:14px }
   .actions a.button { padding:14px }
   .desktop { aspect-ratio:1.05 }
-  .desktop img { width:78%; left:11%; top:19% }
+  .desktop img { width:84%; left:8%; top:17% }
   .feature:not([hidden]) { padding-inline:5% }
 }
 @media(max-width:850px) {
@@ -97,12 +97,12 @@ footer .fine { width:100% }
   .links { order:3; width:100%; justify-content:space-between; gap:8px; padding-block:6px; border-bottom:1px solid var(--line); font-size:14px }
   .hero,.plots,.notes,.split,.why div,.feature:not([hidden]) { grid-template-columns:100%; gap:26px }
   .hero { text-align:center; gap:40px }
-  h1 { font-size:clamp(50px,12vw,78px) }
+  h1 { font-size:clamp(42px,12vw,78px) }
   .hero .lead,.desktop { margin-inline:auto }
   .actions,.hero .kicker { justify-content:center }
   .desktop { width:min(100%,550px); aspect-ratio:1.2; border-radius:19px }
-  .desktop img { width:68%; left:16%; top:17% }
-  .menubar { font-size:12px; padding:5px 12px; gap:10px }
+  .desktop img { width:80%; left:10%; top:16% }
+  .menubar { font-size:12px; padding:5px 16px; gap:9px }
   .menubar svg { height:13px; width:auto }
   .picker { margin-block:22px 12px; display:grid; grid-template-columns:repeat(4,1fr); text-align:center }
   .picker a { padding:10px 2px; font-size:14px }
@@ -120,7 +120,7 @@ footer .fine { width:100% }
   a.small { padding:9px 14px; font-size:14px }
   .actions { flex-direction:column; margin-top:24px }
   .actions a.button { padding:15px 24px }
-  .desktop img { top:19%; width:74%; left:13% }
+  .desktop img { top:19%; width:86%; left:7% }
   .hero .fine { font-size:13px }
   .bar { gap:6px; font-size:14px }
 }
